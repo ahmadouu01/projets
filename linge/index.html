@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>LingeTrace — Traçabilité du linge</title>
+  <meta name="description" content="Suivi du linge de blanchisserie industrielle : collecte, tri, lavage, séchage, finition, livraison, pertes et fin de vie.">
+  <meta name="theme-color" content="#0b5cab">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navigation principale">
+      <a class="brand" href="#tableau">
+        <img src="icon.svg" alt="" width="34" height="34">
+        <span><strong>LingeTrace</strong><small id="brand-company">Ma Blanchisserie</small></span>
+      </a>
+      <nav class="side-nav">
+        <a href="#tableau" data-nav="tableau"><span class="ico">📊</span>Tableau de bord</a>
+        <a href="#scan" data-nav="scan"><span class="ico">📷</span>Scanner</a>
+        <a href="#linge" data-nav="linge"><span class="ico">🧺</span>Linge</a>
+        <a href="#clients" data-nav="clients"><span class="ico">🏨</span>Clients</a>
+        <a href="#articles" data-nav="articles"><span class="ico">🏷️</span>Types d'articles</a>
+        <a href="#etiquettes" data-nav="etiquettes"><span class="ico">🖨️</span>Étiquettes</a>
+        <a href="#parametres" data-nav="parametres"><span class="ico">⚙️</span>Paramètres</a>
+      </nav>
+      <p class="side-foot">Données enregistrées sur cet appareil.<br>Fonctionne sans internet.</p>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="view-title">Tableau de bord</h1>
+        <div id="topbar-actions" class="topbar-actions"></div>
+      </header>
+      <div id="view" class="view"></div>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navigation mobile">
+      <a href="#tableau" data-nav="tableau"><span>📊</span>Tableau</a>
+      <a href="#scan" data-nav="scan"><span>📷</span>Scanner</a>
+      <a href="#linge" data-nav="linge"><span>🧺</span>Linge</a>
+      <a href="#clients" data-nav="clients"><span>🏨</span>Clients</a>
+      <a href="#plus" data-nav="plus"><span>☰</span>Plus</a>
+    </nav>
+  </div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-backdrop" data-act="close-modal"></div>
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <button class="modal-close" data-act="close-modal" aria-label="Fermer">✕</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="print-area"></div>
+
+  <script src="js/code128.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

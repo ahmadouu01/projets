@@ -1,3 +1,12 @@
+# Projets
+
+| Projet | Dossier | Description |
+|---|---|---|
+| **LingeTrace** | [`linge/`](linge/README.md) | Traçabilité du linge pour blanchisserie industrielle |
+| **ELAN SPORT** | racine | Site vitrine et boutique de vêtements de sport |
+
+---
+
 # ELAN SPORT
 
 Site vitrine + boutique pour une marque de vêtements de sport, en HTML/CSS/JS

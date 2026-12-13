@@ -1,0 +1,14 @@
+{
+  "name": "LingeTrace — Traçabilité du linge",
+  "short_name": "LingeTrace",
+  "description": "Suivi du linge de blanchisserie industrielle : collecte, lavage, livraison, pertes et fin de vie.",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fa",
+  "theme_color": "#0b5cab",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
