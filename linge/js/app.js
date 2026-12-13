@@ -880,8 +880,9 @@ const ACTS = {
   },
   'scan-action'(el) {
     if (el.dataset.id === SESSION.action) return;
-    if (SESSION.entries.length && !confirm('Terminer le lot en cours et passer à une autre étape ?')) return;
+    const n = SESSION.entries.length;
     resetSession(el.dataset.id); rerender();
+    if (n) toast(`Lot précédent terminé (${n} article${n > 1 ? 's' : ''})`, 'ok');
   },
   camera: toggleCamera,
   'print-bon': printBon,
