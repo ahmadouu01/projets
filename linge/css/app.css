@@ -170,6 +170,7 @@ input[readonly] { background: var(--surface-2); color: var(--dim); }
 .a-ico { font-size: 1.1rem; }
 .scan-form { display: flex; gap: .5rem; margin-bottom: .6rem; }
 .scan-form input { font-family: var(--mono); font-size: 1.15rem; padding: .8rem .9rem; text-transform: uppercase; }
+.scan-form input::placeholder { text-transform: none; font-family: var(--ff); font-size: .95rem; }
 #cam { width: 100%; border-radius: 10px; margin-top: .6rem; background: #000; max-height: 320px; object-fit: cover; }
 .feedback { margin-top: .8rem; padding: 1rem; border-radius: 12px; font-size: 1rem; min-height: 4.2rem; border: 2px solid transparent; }
 .feedback.idle { background: var(--surface-2); color: var(--dim); border-color: var(--border); }
@@ -245,6 +246,8 @@ input[readonly] { background: var(--surface-2); color: var(--dim); }
   .pipe { grid-template-columns: 105px 1fr 44px; gap: .5rem; }
   .filters { grid-template-columns: 1fr 1fr; }
   .card { padding: 1rem; }
+  .row-btns .btn { white-space: normal; text-align: center; }
+  .welcome .row-btns .btn { width: 100%; }
   .bottom-nav {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0 0; z-index: 30;
     background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom);
