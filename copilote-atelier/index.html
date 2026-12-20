@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Copilote d'atelier</title>
-<meta name="claude:search" content="Application de pilotage d'atelier de production : brief du jour, TRS par ligne en carte de chaleur, plan d'actions, qualité, maintenance, sécurité et matrice de polyvalence. On saisit la production, les défauts, les pannes et les événements sécurité, et un assistant IA rédige le point du matin, le rapport hebdo, les 8D et les causeries. Fond bleu nuit, cellules colorées du bleu au rouge, style tableau de bord industriel ou cockpit de production.">
+<meta name="claude:search" content="Application de pilotage d'atelier de production : brief du jour, TRS par ligne en carte de chaleur, plan d'actions, qualité, maintenance, sécurité et matrice de polyvalence. On saisit la production, les défauts, les pannes et les événements sécurité, et un assistant IA rédige le point du matin, le rapport hebdo, les 8D et les causeries. Fond bleu nuit, cellules colorées du bleu au rouge, style tableau de bord industriel ou cockpit de production. Une équipe d'agents IA spécialisés (brief, rapport hebdo, qualité, maintenance, sécurité, plan d'actions, équipe) analyse les données et propose des actions à valider.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
@@ -108,6 +108,19 @@ dialog form{display:grid;gap:14px}
 .presets{display:grid;gap:8px}
 .presets button{text-align:left;font-weight:500}
 .safe{font:800 clamp(64px,10vw,120px)/1 var(--hd);color:var(--c2)}
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
+.ag{background:var(--panel2);border-radius:12px;padding:16px;display:grid;gap:8px;align-content:start;border-top:4px solid var(--c)}
+.ag h3{margin:0}.ag .r{font-size:13px;font-weight:700;color:var(--c)}
+.ag p{margin:0;font-size:15px}.ag .note{font-size:13px}
+.ag button{justify-self:start;margin-top:4px}
+#runOut .txt{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.prop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.prop small{color:var(--mute);display:block}
+.hist{display:grid;gap:6px}
+.hist button{text-align:left;font-weight:500;display:flex;justify-content:space-between;gap:10px}
+.sched{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.sched li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px}
+@media(max-width:600px){.sched li{grid-template-columns:minmax(0,1fr)}}
 .empty-state{text-align:center;padding:48px 18px;display:grid;gap:14px;justify-items:center}
 .empty-state .ill{display:grid;grid-template-columns:repeat(8,22px);gap:4px}
 .empty-state .ill i{height:24px;border-radius:5px}
@@ -134,6 +147,7 @@ dialog form{display:grid;gap:14px}
   <a href="#maintenance">Maintenance</a>
   <a href="#securite">Sécurité</a>
   <a href="#equipe">Équipe</a>
+  <a href="#agents">Agents IA</a>
   <a href="#copilote">Assistant IA</a>
   <a href="#reglages">Réglages</a>
 </div></nav>
@@ -179,7 +193,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const P=x=>x==null||!isFinite(x)?'–':Math.round(x*100)+' %';
 const num=x=>Math.round(+x||0).toLocaleString('fr-FR');
 
-const KEYS=['prod','actions','defects','breakdowns','safety'];
+const KEYS=['prod','actions','defects','breakdowns','safety','runs'];
 const DOMAINS=['Sécurité','Qualité','Production','Maintenance','Équipe','5S / Amélioration'];
 const STATUS=['À faire','En cours','Fait'];
 const SAFETY=['Presque-accident','Situation dangereuse','Accident sans arrêt','Accident avec arrêt'];
@@ -193,8 +207,8 @@ const SCH={
   safety:{title:'événement sécurité',empty:'Aucun événement déclaré.',fields:[['date','Date','date'],['kind','Type','select',SAFETY],['where','Lieu','text'],['desc','Description','text'],['action','Action immédiate','text']]}
 };
 
-let S={cfg:{...DEF_CFG},prod:[],actions:[],defects:[],breakdowns:[],safety:[]};
-let db=null,mode='wait',tab='brief',chat=[],busy=false,pending=false,dlgState=null,actFilter={q:'',st:'open'};
+let S={cfg:{...DEF_CFG},prod:[],actions:[],defects:[],breakdowns:[],safety:[],runs:[]};
+let db=null,mode='wait',tab='brief',chat=[],busy=false,pending=false,dlgState=null,actFilter={q:'',st:'open'},viewRun=null,live={};
 
 /* ---------- calculs ---------- */
 const L=id=>S.cfg.lines.find(l=>l.id===id);
@@ -288,7 +302,7 @@ function vBrief(){
   </div>
   <div class="grid2">
     <div class="card"><h3>Points à traiter en priorité</h3>${pb.length?`<ol class="pb">${pb.map(p=>`<li class="${p.s>=3?'h':p.s<=1?'l':''}">${esc(p.t)}</li>`).join('')}</ol>`:'<p class="empty">Rien d\'anormal détecté.</p>'}</div>
-    <div class="card"><h3>Préparer la réunion du matin</h3><p class="note">L'assistant rédige le support de votre point de 5 minutes à partir de ces données : résultats, top 3 des problèmes, décisions à prendre, sécurité.</p><div class="row"><button class="pri" data-ask="brief">Rédiger le brief du matin</button><button data-ask="hebdo">Rapport hebdo</button></div></div>
+    <div class="card"><h3>Préparer la réunion du matin</h3><p class="note">L'agent brief du matin rédige le support de votre point de 5 minutes à partir de ces données : résultats, top 3 des problèmes, décisions à prendre, sécurité.</p><div class="row"><button class="pri" data-run="brief">Lancer l'agent brief du matin</button><button data-run="hebdo">Agent rapport hebdo</button><a class="btn" href="#agents" style="display:inline-grid;place-items:center;text-decoration:none">Tous les agents</a></div></div>
   </div></section>`;
 }
 
@@ -380,7 +394,91 @@ function vSet(){
 }
 function lineRow(l,i){return`<div class="fgrid ln" data-id="${esc(l.id)}"><label>Nom de la ligne<input class="ln_n" value="${esc(l.name)}" placeholder="Ex. : Emboutissage"></label><label>Cadence (pièces/heure)<input class="ln_r" type="number" min="0" value="${esc(l.rate)}"></label></div>`}
 
-const VIEWS={brief:vBrief,production:vProd,actions:vActions,qualite:vQual,maintenance:vMaint,securite:vSafe,equipe:vTeam,copilote:vChat,reglages:vSet};
+/* ---------- agents ---------- */
+const AGENTS=[
+  {id:'brief',name:'Agent brief du matin',role:'Animation terrain',c:'var(--c3)',when:'Chaque matin, avant la réunion',does:'Analyse la dernière journée, repère les écarts et rédige le support du point de 5 minutes.',reads:['kpi','production','actions','securite'],
+   task:"Mission : préparer le support de la réunion du matin (5 minutes, lu debout devant l'équipe). Lis les indicateurs, la production, les actions et la sécurité. Livrable : 1) Résultats de la dernière journée par ligne vs objectif, 2) Top 3 des problèmes avec leur cause probable, 3) Décisions à prendre aujourd'hui, 4) Point sécurité du jour. Propose au plus 3 actions nouvelles si un problème n'est couvert par aucune action existante."},
+  {id:'hebdo',name:'Agent rapport hebdo',role:'Reporting',c:'var(--c2)',when:'Chaque vendredi',does:'Consolide la semaine et rédige le rapport pour vos responsables de production.',reads:['kpi','production','qualite','maintenance','securite','actions','equipe'],
+   task:"Mission : rédiger le rapport hebdomadaire destiné aux responsables de production. Lis tous les domaines. Livrable : synthèse en 3 lignes, TRS par ligne vs objectif avec tendance, qualité, maintenance, sécurité, avancement du plan d'actions (soldées, en retard), besoins de décision ou de ressources. Ne propose pas d'actions sauf urgence."},
+  {id:'qualite',name:'Agent qualité',role:'Qualité · 8D',c:'var(--c4)',when:'Dès qu\'un défaut grimpe',does:'Fait le Pareto, ouvre un 8D sur le défaut principal et propose confinement et causes à vérifier.',reads:['qualite','production','actions'],
+   task:"Mission : analyser la qualité. Lis la qualité, la production et les actions. Livrable : Pareto commenté des défauts sur 30 jours, puis une démarche 8D sur le défaut n°1 (D1 équipe proposée, D2 description QQOQCP, D3 actions de confinement, D4 hypothèses de causes selon les 5M et un 5 Pourquoi à mener sur le terrain). Propose les actions de confinement et d'analyse qui manquent dans le plan (3 au plus)."},
+  {id:'maint',name:'Agent maintenance',role:'Maintenance',c:'var(--c1)',when:'Chaque lundi',does:'Repère les machines critiques et les pannes répétitives, prépare la réunion avec la maintenance.',reads:['maintenance','production','actions'],
+   task:"Mission : analyser les pannes. Lis la maintenance, la production et les actions. Livrable : machines critiques (temps d'arrêt et fréquence), pannes répétitives et causes communes, impact sur le TRS des lignes, propositions de maintenance préventive et ordre du jour d'un point de 15 minutes avec la maintenance. Propose les actions qui manquent (3 au plus)."},
+  {id:'secu',name:'Agent sécurité',role:'Sécurité · HSE',c:'var(--c4)',when:'Après chaque événement',does:'Analyse les événements, cherche les situations qui se répètent et prépare la causerie.',reads:['securite','actions'],
+   task:"Mission : piloter la sécurité. Lis la sécurité et les actions. Livrable : analyse des événements récents (lieux, types, causes qui se répètent), vérification que chaque événement a une action, causerie sécurité de 5 minutes avec 3 questions à poser à l'équipe. Propose les actions de prévention manquantes (3 au plus)."},
+  {id:'relance',name:'Agent plan d\'actions',role:'Suivi et relances',c:'var(--c3)',when:'Chaque lundi et jeudi',does:'Détecte les retards, rédige les relances par responsable et propose des échéances réalistes.',reads:['actions','kpi'],
+   task:"Mission : faire vivre le plan d'actions. Lis les actions et les indicateurs. Livrable : état du plan (ouvertes, en retard, par domaine), puis pour chaque responsable ayant du retard un message de relance court et respectueux prêt à envoyer par Teams ou par mail, et les actions à clôturer ou à replanifier. Ne propose pas d'actions nouvelles."},
+  {id:'equipe',name:'Agent équipe',role:'Polyvalence · formation',c:'var(--c2)',when:'Chaque mois',does:'Repère les postes à risque et construit le plan de formation sur 3 mois.',reads:['equipe','actions'],
+   task:"Mission : sécuriser les compétences. Lis l'équipe et les actions. Livrable : postes à risque (moins de 2 autonomes), personnes clés dont l'absence bloquerait l'atelier, plan de formation sur 3 mois (qui forme qui, sur quel poste, quand), en tenant compte des formateurs (niveau 4). Propose les actions de formation (3 au plus)."},
+  {id:'revue',name:'Agent chef d\'orchestre',role:'Revue complète de l\'atelier',c:'var(--ink)',when:'Quand vous voulez prendre du recul',does:'Passe tous les domaines en revue et vous donne les 5 priorités de la semaine.',reads:['kpi','production','qualite','maintenance','securite','actions','equipe'],
+   task:"Mission : faire la revue complète de l'atelier, comme un responsable de production expérimenté. Lis tous les domaines. Livrable : les 5 priorités de la semaine classées par impact (sécurité d'abord, puis qualité client, puis TRS), pour chacune le constat chiffré, la cause probable et l'action recommandée, puis les risques à surveiller. Propose les actions qui manquent (5 au plus)."}
+];
+const DOM_LIST=['kpi','production','qualite','maintenance','securite','actions','equipe'];
+const r2=x=>x==null||!isFinite(x)?null:Math.round(x*1000)/10;
+function dataFor(d){
+  const t=today(),ld=lastDay(),c=S.cfg;
+  if(d==='kpi'){const o=oee(S.prod.filter(r=>r.date===ld));return{aujourdhui:t,derniere_journee_saisie:ld,objectif_trs_pct:c.target,trs_atelier_pct:r2(o?.T),jours_sans_accident_avec_arret:daysSafe(),actions_ouvertes:S.actions.filter(a=>a.status!=='Fait').length,actions_en_retard:overdue().length,points_detectes:problems().map(p=>p.t)}}
+  if(d==='production')return{objectif_trs_pct:c.target,lignes:c.lines.map(l=>{const w=oee(inR(S.prod,addD(ld,-6),ld).filter(r=>r.line===l.id));return{ligne:l.name,cadence_h:l.rate,trs_7j_pct:r2(w?.T),dispo_pct:r2(w?.A),perf_pct:r2(w?.P),qualite_pct:r2(w?.Q),par_jour:S.prod.filter(r=>r.line===l.id&&r.date>=addD(ld,-13)).sort((a,b)=>a.date<b.date?-1:1).map(r=>{const o=oee([r]);return{date:r.date,trs_pct:r2(o?.T),arrets_min:r.down,rebuts:(+r.produced||0)-(+r.good||0)}})}})};
+  if(d==='qualite'){const r=inR(S.defects,addD(t,-30),t);return{pareto_30j:pareto(r,'type','qty').map(([k,v])=>({defaut:k,pieces:v})),declarations:byDate(r).slice(0,40).map(x=>({date:x.date,ligne:lineName(x.line),defaut:x.type,qte:x.qty,commentaire:x.comment}))}}
+  if(d==='maintenance'){const r=inR(S.breakdowns,addD(t,-30),t);return{arret_par_machine_min_30j:pareto(r,'machine','dur').map(([k,v])=>({machine:k,minutes:v,nb:r.filter(x=>x.machine===k).length})),pannes:byDate(r).slice(0,40).map(x=>({date:x.date,ligne:lineName(x.line),machine:x.machine,duree_min:x.dur,cause:x.cause,statut:x.status}))}}
+  if(d==='securite')return{jours_sans_accident_avec_arret:daysSafe(),evenements:byDate(S.safety).slice(0,30).map(x=>({date:x.date,type:x.kind,lieu:x.where,description:x.desc,action_immediate:x.action}))};
+  if(d==='actions')return{aujourdhui:t,actions:S.actions.map(a=>({action:a.what,responsable:a.who,echeance:a.due,domaine:a.domain,statut:a.status,en_retard:a.status!=='Fait'&&!!a.due&&a.due<t}))};
+  if(d==='equipe')return{regle:'niveau 0 non formé, 1 en formation, 2 autonome sous contrôle, 3 autonome, 4 formateur ; au moins 2 autonomes par poste',postes:c.posts,operateurs:c.people.map(n=>({nom:n,niveaux:Object.fromEntries(c.posts.map(p=>[p,c.skills[n+'|'+p]||0]))})),autonomes_par_poste:coverage().map(x=>({poste:x.p,autonomes:x.who}))};
+  throw new Error('Domaine inconnu : '+d);
+}
+const SYS_AG="Tu es un agent IA spécialisé, membre de l'équipe d'un adjoint aux responsables de production en usine. Tu travailles en français. Méthode : appelle d'abord l'outil lire_donnees pour chaque domaine utile à ta mission ; n'invente aucun chiffre ; si une donnée manque, dis-le et indique quoi vérifier sur le terrain. Si ta mission prévoit des actions, appelle proposer_action pour chacune, avec un responsable plausible (une fonction si tu ne connais pas le nom), une échéance réaliste au format AAAA-MM-JJ et une justification ; ne propose pas une action déjà présente dans le plan. L'adjoint validera chaque proposition. Termine par ton livrable en texte brut, court et structuré avec des titres simples et des tirets, sans Markdown complexe.";
+function agentTools(run){return[
+  {name:'lire_donnees',description:"Lit les données de l'atelier pour un domaine : kpi (indicateurs du jour et points détectés), production (TRS par ligne et par jour), qualite (défauts 30 jours), maintenance (pannes 30 jours), securite (événements), actions (plan d'actions), equipe (matrice de polyvalence).",inputSchema:{type:'object',properties:{domaine:{type:'string',enum:DOM_LIST}},required:['domaine']},execute:({domaine})=>dataFor(domaine)},
+  {name:'proposer_action',description:"Propose une action pour le plan d'actions. Elle n'est ajoutée qu'après validation de l'adjoint.",inputSchema:{type:'object',properties:{action:{type:'string'},responsable:{type:'string'},echeance:{type:'string',description:'AAAA-MM-JJ'},domaine:{type:'string',enum:DOMAINS},pourquoi:{type:'string'}},required:['action','responsable','echeance','domaine','pourquoi']},
+   execute:x=>{if(run.proposals.length>=6)throw new Error('Nombre maximal de propositions atteint');run.proposals.push({id:uid(),what:String(x.action||''),who:String(x.responsable||''),due:/^\d{4}-\d\d-\d\d$/.test(x.echeance)?x.echeance:addD(today(),7),domain:DOMAINS.includes(x.domaine)?x.domaine:DOMAINS[2],why:String(x.pourquoi||''),state:'new'});drawRun();return{ok:true,message:'Proposition enregistrée, en attente de validation'}}}
+]}
+const runs=()=>[...S.runs,...Object.values(live).filter(r=>!S.runs.some(x=>x.id===r.id))].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const agOf=id=>AGENTS.find(a=>a.id===id)||{name:'Agent',c:'var(--ink)'};
+const when=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})};
+function vAgents(){
+  const all=runs(),last=id=>all.find(r=>r.agent===id);
+  return`<section class="v">
+  <div class="card"><div class="row sp" style="margin-bottom:6px"><h2 style="margin:0">Votre équipe d'agents</h2></div>
+  <p class="note" style="max-width:75ch">Chaque agent lit les données de l'atelier, analyse son domaine, rédige son livrable et vous propose des actions. Rien n'est ajouté au plan sans votre validation.</p>
+  <div class="agents">${AGENTS.map(a=>{const l=last(a.id),on=live[a.id]?.status==='running';return`<div class="ag" style="--c:${a.c}"><span class="r">${esc(a.role)}</span><h3>${esc(a.name)}</h3><p>${esc(a.does)}</p><span class="note">${esc(a.when)} · lit : ${a.reads.join(', ')}</span><span class="note">${l?'Dernier passage : '+esc(when(l.date))+(l.source==='planifié'?' (automatique)':''):'Jamais lancé'}</span><button class="${a.id==='brief'?'pri':''}" data-run="${a.id}"${on?' disabled':''}>${on?'En cours…':'Lancer'}</button></div>`}).join('')}</div></div>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+    <div class="card" id="runOut"></div>
+    <div class="card"><h3>Historique des livrables</h3>${all.length?`<div class="hist">${all.slice(0,15).map(r=>`<button data-view="${esc(r.id)}"${r.id===viewRun?' aria-current="true" style="border-color:var(--c3)"':''}><span>${esc(agOf(r.agent).name)}</span><span class="note">${esc(when(r.date))}</span></button>`).join('')}</div>`:'<p class="empty">Les livrables des agents s\'afficheront ici, pour vous et pour les personnes avec qui vous partagez cette page.</p>'}
+    <h3 style="margin-top:20px">Passages automatiques prévus</h3><ul class="sched"><li><b>Lun–sam 5 h 45</b><span>Agent brief du matin : livrable déposé ici + brouillon de mail</span></li><li><b>Lundi 7 h 15</b><span>Agents maintenance et plan d'actions (relances)</span></li><li><b>Vendredi 13 h 30</b><span>Agent rapport hebdo : brouillon de mail pour vos responsables</span></li></ul><p class="note" style="margin-top:8px">Ces passages tournent en tâches planifiées une fois activés par Claude depuis votre session.</p></div>
+  </div></section>`;
+}
+function drawRun(){
+  const el=$('#runOut');if(!el)return;
+  const r=runs().find(x=>x.id===viewRun);
+  if(!r){el.innerHTML='<h3>Livrable</h3><p class="empty">Lancez un agent pour voir son analyse, son livrable et ses propositions d\'actions.</p>';return}
+  const a=agOf(r.agent);
+  el.innerHTML=`<div class="row sp"><h3 style="margin:0">${esc(a.name)}</h3><span class="note">${esc(when(r.date))}${r.source==='planifié'?' · automatique':''}</span></div>
+  ${r.proposals?.length?`<h3 style="margin-top:16px">Actions proposées</h3>${r.proposals.map(p=>`<div class="prop"><div><b>${esc(p.what)}</b><small>${esc(p.who)} · ${esc(frDate(p.due))} · ${esc(p.domain)}</small>${p.why?`<small>${esc(p.why)}</small>`:''}</div><div class="row">${p.state==='new'&&r.status!=='running'?`<button class="pri" data-acc="${esc(p.id)}">Ajouter au plan</button><button data-rej="${esc(p.id)}">Ignorer</button>`:p.state==='new'?'<span class="note">À valider à la fin</span>':`<span class="pill ${p.state==='ok'?'':'y'}">${p.state==='ok'?'Ajoutée':'Ignorée'}</span>`}</div></div>`).join('')}`:''}
+  <div class="txt"></div><div class="row" style="margin-top:10px"><button id="copyRun"${r.status==='running'?' disabled':''}>Copier le livrable</button>${r.status!=='running'?`<button data-run="${esc(r.agent)}">Relancer</button>`:''}</div>`;
+  el.querySelector('.txt').textContent=r.text||(r.status==='running'?"L'agent lit les données et analyse…":'');
+}
+async function runAgent(id){
+  if(live[id]?.status==='running')return;
+  const ag=agOf(id);
+  if(!samp)samp=await (window.claude?.use?claude.use('sample'):null);
+  const run={id:uid(),agent:id,date:new Date().toISOString(),text:'',proposals:[],status:'running',source:'manuel'};
+  live[id]=run;viewRun=run.id;if(tab!=='agents'){location.hash='#agents';tab='agents'}render(true);
+  if(!samp){run.status='done';run.text="Les agents IA fonctionnent quand cette page est ouverte sur claude.ai. Voici les données que cet agent aurait lues :\n\n"+ag.reads.map(d=>d+' : '+JSON.stringify(dataFor(d))).join('\n\n');render(true);return}
+  try{const r=await samp(SYS_AG+"\n\nDate du jour : "+today()+". Atelier : "+S.cfg.site+".\n\n"+ag.task,{tools:agentTools(run),cache:false,onText:({text})=>{run.text=text;drawRun()}});run.text=r.text+(r.truncated?'\n\n(Livrable coupé : relancez l\'agent.)':'')}
+  catch(e){run.text=(e.text?e.text+'\n\n':'')+(e.code==='rate_limited'?'Limite atteinte : réessayez dans quelques minutes.':e.code==='not_granted'?"L'accès à l'IA a été refusé.":'Erreur : '+(e.message||'réessayez.'))}
+  run.status='done';
+  const keep={...run};delete keep.status;
+  await put('runs',keep);delete live[id];render(true);
+}
+async function decide(pid,ok){
+  const r=runs().find(x=>x.proposals?.some(p=>p.id===pid));if(!r)return;
+  const p=r.proposals.find(x=>x.id===pid);
+  const nr={...r,proposals:r.proposals.map(x=>x.id===pid?{...x,state:ok?'ok':'no'}:x)};delete nr.status;
+  if(ok)await put('actions',{id:uid(),what:p.what,who:p.who,due:p.due,domain:p.domain,status:'À faire',origin:agOf(r.agent).name,updated:new Date().toISOString()});
+  await put('runs',nr);
+}
+
+const VIEWS={brief:vBrief,production:vProd,actions:vActions,qualite:vQual,maintenance:vMaint,securite:vSafe,equipe:vTeam,agents:vAgents,copilote:vChat,reglages:vSet};
 function render(force){
   const v=$('#view'),a=document.activeElement;
   if(!force&&v.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pending=true;return}
@@ -391,6 +489,7 @@ function render(force){
   const empty=!S.cfg.lines.length&&!S.prod.length;
   v.innerHTML=empty&&!['reglages','copilote'].includes(tab)?vEmpty():VIEWS[tab]();
   if(tab==='copilote')drawChat();
+  if(tab==='agents')drawRun();
 }
 $('#view').addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!$('#view').contains(document.activeElement))render()},50));
 
@@ -440,7 +539,7 @@ function sample(){
   const breakdowns=Array.from({length:12},(_,i)=>{const m=i<4?mach[0]:pick(mach);return{id:'b'+i,date:addD(t,-(i<4?1+i:2+Math.floor(rnd()*25))),line:m[1],machine:m[0],dur:20+Math.floor(rnd()*(i<4?110:60)),cause:i<4?pick(['Capteur défaillant','Dérive trajectoire robot']):pick(causes),status:i===0?'Ouverte':'Réparée'}});
   const safety=[{id:'s1',date:addD(t,-2),kind:'Presque-accident',where:'Allée cariste zone Soudure',desc:'Piéton hors passage protégé croisé par un chariot',action:'Rappel des règles de circulation'},{id:'s2',date:addD(t,-6),kind:'Situation dangereuse',where:'Presse P3',desc:'Carter de protection mal refermé après réglage',action:'Carter remis, consignation rappelée'},{id:'s3',date:addD(t,-12),kind:'Presque-accident',where:'Peinture',desc:'Sol glissant après nettoyage',action:'Panneau et tapis absorbant'},{id:'s4',date:addD(t,-25),kind:'Accident sans arrêt',where:'Assemblage',desc:'Coupure légère au doigt, gants non portés',action:'Soins infirmerie, rappel EPI'},{id:'s5',date:addD(t,-33),kind:'Presque-accident',where:'Quai expédition',desc:'Palette instable en hauteur',action:'Re-filmage, contrôle des racks'}];
   const actions=[['Remplacer le capteur de présence du robot R2','Maintenance – Éric','Maintenance',-2,'En cours'],['Former 2 opérateurs au poste Peinture','Adjoint production','Équipe',20,'À faire'],['Analyse 5 Pourquoi sur la cote hors tolérance presse P3','Qualité – Nadia','Qualité',-1,'À faire'],['Marquage au sol de l\'allée cariste zone Soudure','HSE – Paul','Sécurité',5,'En cours'],['Standardiser le changement de série ligne Emboutissage (SMED)','Méthodes – Hugo','Production',14,'À faire'],['Audit 5S zone Conditionnement','Chef d\'équipe – Sophie','5S / Amélioration',-4,'À faire'],['Mettre à jour la gamme de contrôle peinture','Qualité – Nadia','Qualité',-8,'Fait'],['Plan de maintenance préventive cabine C1','Maintenance – Éric','Maintenance',9,'À faire']].map((a,i)=>({id:'a'+i,what:a[0],who:a[1],domain:a[2],due:addD(t,a[3]),status:a[4]}));
-  return{cfg:{site:'Atelier exemple',target:75,lastAccident:addD(t,-47),lines,people,posts,skills},prod,actions,defects,breakdowns,safety};
+  return{cfg:{site:'Atelier exemple',target:75,lastAccident:addD(t,-47),lines,people,posts,skills},prod,actions,defects,breakdowns,safety,runs:[]};
 }
 async function seed(){
   if(!await ask('Charger l\'atelier d\'exemple ?','Les données d\'exemple seront ajoutées à celles déjà saisies et remplaceront les réglages actuels. Vous pourrez tout effacer ensuite.','Charger'))return;
@@ -516,6 +615,10 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button,tr[data-k]');if(!b)return;
   if(b.dataset.add)openForm(b.dataset.add);
   else if(b.matches('tr[data-k]')){const k=b.dataset.k;openForm(k,S[k].find(x=>x.id===b.dataset.id))}
+  else if(b.dataset.run)runAgent(b.dataset.run);
+  else if(b.dataset.view){viewRun=b.dataset.view;render(true)}
+  else if(b.dataset.acc||b.dataset.rej){b.disabled=true;decide(b.dataset.acc||b.dataset.rej,!!b.dataset.acc)}
+  else if(b.id==='copyRun'){const r=runs().find(x=>x.id===viewRun);if(r)try{await navigator.clipboard.writeText(agOf(r.agent).name+' – '+when(r.date)+'\n\n'+r.text);b.textContent='Copié'}catch(_){b.textContent='Copie refusée'}}
   else if(b.dataset.ask){const p=PRESETS[b.dataset.ask];send(p[1])}
   else if(b.dataset.cell){const[l,d]=b.dataset.cell.split('|'),o=oee(S.prod.filter(r=>r.line===l&&r.date===d)),r=S.prod.find(x=>x.line===l&&x.date===d);$('#cellinfo').textContent=`${lineName(l)}, ${frDate(d)} : TRS ${P(o.T)} = dispo ${P(o.A)} × perf ${P(o.P)} × qualité ${P(o.Q)} · ${num(r?.down)} min d'arrêt, ${num(o.pr-o.good)} rebuts.`}
   else if(b.dataset.sk){const k=b.dataset.sk,cfg={...S.cfg,skills:{...S.cfg.skills,[k]:((S.cfg.skills[k]||0)+1)%5}};putCfg(cfg)}
@@ -543,8 +646,8 @@ function route(){const h=location.hash.slice(1);tab=VIEWS[h]?h:'brief';render(tr
 addEventListener('hashchange',route);
 
 const hot=self.claude?.hot;
-hot?.snapshot?.(()=>({chat,actFilter}));
-const start=d=>{if(d?.chat)chat=d.chat;if(d?.actFilter)actFilter=d.actFilter;route();connect()};
+hot?.snapshot?.(()=>({chat,actFilter,viewRun}));
+const start=d=>{if(d?.chat)chat=d.chat;if(d?.actFilter)actFilter=d.actFilter;if(d?.viewRun)viewRun=d.viewRun;route();connect()};
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
