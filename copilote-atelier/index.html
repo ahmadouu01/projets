@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Copilote d'atelier</title>
-<meta name="claude:search" content="Application de pilotage d'atelier de production : brief du jour, TRS par ligne en carte de chaleur, plan d'actions, qualité, maintenance, sécurité et matrice de polyvalence. On saisit la production, les défauts, les pannes et les événements sécurité, et un assistant IA rédige le point du matin, le rapport hebdo, les 8D et les causeries. Fond bleu nuit, cellules colorées du bleu au rouge, style tableau de bord industriel ou cockpit de production. Une équipe d'agents IA spécialisés (brief, rapport hebdo, qualité, maintenance, sécurité, plan d'actions, équipe) analyse les données et propose des actions à valider.">
+<meta name="claude:search" content="Application de pilotage d'atelier de production : brief du jour, TRS par ligne en carte de chaleur, plan d'actions, qualité, maintenance, sécurité et matrice de polyvalence. On saisit la production, les défauts, les pannes et les événements sécurité, et un assistant IA rédige le point du matin, le rapport hebdo, les 8D et les causeries. Fond bleu nuit, cellules colorées du bleu au rouge, style tableau de bord industriel ou cockpit de production. Import des fichiers Excel avec reconnaissance automatique des colonnes. Une équipe d'agents IA spécialisés (brief, rapport hebdo, qualité, maintenance, sécurité, plan d'actions, équipe) analyse les données et propose des actions à valider.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
@@ -149,6 +149,7 @@ dialog form{display:grid;gap:14px}
   <a href="#equipe">Équipe</a>
   <a href="#agents">Agents IA</a>
   <a href="#copilote">Assistant IA</a>
+  <a href="#import">Import Excel</a>
   <a href="#reglages">Réglages</a>
 </div></nav>
 <main class="wrap" id="view"><p class="note">Chargement…</p></main>
@@ -270,8 +271,8 @@ function vEmpty(){
   const cols=['var(--c1)','var(--c2)','var(--c3)','var(--c4)'];
   return`<section class="card empty-state"><div class="ill" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="background:${cols[(i*7+i%3)%4]};opacity:${.35+(i%5)/8}"></i>`).join('')}</div>
   <h2>Votre atelier n'est pas encore configuré</h2>
-  <p class="note" style="max-width:60ch">Déclarez vos lignes, leurs cadences et votre équipe, puis saisissez la production chaque jour. Pour découvrir l'outil, chargez un atelier d'exemple (5 lignes, 13 jours de données) que vous pourrez effacer ensuite.</p>
-  <div class="row" style="justify-content:center"><button class="pri" id="seed">Charger l'atelier d'exemple</button><a class="btn" href="#reglages" style="display:inline-grid;place-items:center;text-decoration:none">Configurer mon atelier</a></div></section>`;
+  <p class="note" style="max-width:60ch">Importez vos fichiers Excel de production, défauts, pannes, sécurité et actions : les lignes sont créées automatiquement. Vous pouvez aussi tout saisir à la main. Pour découvrir l'outil, chargez un atelier d'exemple (5 lignes, 13 jours de données) que vous pourrez effacer ensuite.</p>
+  <div class="row" style="justify-content:center"><a class="btn" href="#import" style="display:inline-grid;place-items:center;text-decoration:none;background:var(--c3);color:#0b1433;border-color:var(--c3)">Importer mes fichiers Excel</a><button id="seed">Charger l'atelier d'exemple</button><a class="btn" href="#reglages" style="display:inline-grid;place-items:center;text-decoration:none">Configurer mon atelier</a></div></section>`;
 }
 
 function vBrief(){
@@ -313,7 +314,7 @@ function vProd(){
   <div class="card"><h3>TRS moyen sur 7 jours, par ligne</h3>${bars(per.filter(x=>x.o).map(x=>[x.l.name,x.o.T*100,color(x.o.T)]),v=>Math.round(v)+' %','var(--c2)',100,tg)}<p class="note" style="margin-top:10px">Trait blanc : objectif ${tg} %.</p></div>
   <div class="card"><h3>Où se perd le TRS (7 jours)</h3><div class="scroll"><table><thead><tr><th>Ligne</th><th>Dispo.</th><th>Perf.</th><th>Qualité</th></tr></thead><tbody>${per.filter(x=>x.o).map(({l,o})=>`<tr><td>${esc(l.name)}</td>${[o.A,o.P,o.Q].map(v=>`<td class="${v<.9?'bad':''}">${P(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note" style="margin-top:10px">TRS = disponibilité × performance × qualité. En rouge : sous 90 %.</p></div>
   </div>
-  <div class="card"><div class="row sp" style="margin-bottom:10px"><h3 style="margin:0">Saisies de production</h3>${addBtn('prod','Saisir la production')}</div>${table('prod',byDate(S.prod).slice(0,60))}</div></section>`;
+  <div class="card"><div class="row sp" style="margin-bottom:10px"><h3 style="margin:0">Saisies de production</h3><div class="row"><a class="btn" href="#import" style="display:inline-grid;place-items:center;text-decoration:none">Importer depuis Excel</a>${addBtn('prod','Saisir la production')}</div></div>${table('prod',byDate(S.prod).slice(0,60))}</div></section>`;
 }
 
 function vActions(){
@@ -478,7 +479,152 @@ async function decide(pid,ok){
   await put('runs',nr);
 }
 
-const VIEWS={brief:vBrief,production:vProd,actions:vActions,qualite:vQual,maintenance:vMaint,securite:vSafe,equipe:vTeam,agents:vAgents,copilote:vChat,reglages:vSet};
+/* ---------- import Excel ---------- */
+const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+let xlsxP=null,imp=null;
+const loadX=()=>xlsxP||(xlsxP=new Promise((res,rej)=>{if(window.XLSX)return res(window.XLSX);const s=document.createElement('script');s.src=XLSX_URL;s.onload=()=>window.XLSX?res(window.XLSX):rej(new Error('lib'));s.onerror=()=>{xlsxP=null;rej(new Error('Lecteur Excel indisponible : vérifiez la connexion et réessayez.'))};document.head.appendChild(s)}));
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const IMP={
+  prod:{label:'Production journalière',fields:[['date','Date',1,['date','jour','day']],['line','Ligne',1,['ligne','line','ilot','atelier','secteur','machine']],['open',"Temps d'ouverture (min)",1,['temps d ouverture','temps d ouverture min','ouverture','temps ouvert','temps requis','temps planifie','temps de travail','to']],['down','Arrêts (min)',0,['arrets','arret','arrets min','temps d arret','temps d arrets','downtime','pannes min']],['run','Temps de marche (min)',0,['temps de marche','marche','temps de fonctionnement','tf']],['produced','Pièces produites',1,['pieces produites','quantite produite','qte produite','produites','produit','production','total produit','pcs']],['good','Pièces bonnes',0,['pieces bonnes','bonnes','pieces conformes','conformes','bon','ok']],['scrap','Rebuts',0,['rebuts','rebut','non conformes','nc','scrap','dechets']],['rate','Cadence (pcs/h)',0,['cadence','cadence pcs h','cadence theorique','cadence nominale','pcs h','pieces heure']]]},
+  defects:{label:'Défauts qualité',fields:[['date','Date',1,['date','jour']],['line','Ligne',0,['ligne','line','ilot','atelier','secteur']],['type','Défaut',1,['defaut','type de defaut','nature du defaut','anomalie','non conformite','type','nature']],['qty','Quantité',0,['quantite','qte','nombre','nb','pieces']],['comment','Commentaire',0,['commentaire','remarque','observation','detail','description']]]},
+  breakdowns:{label:'Pannes',fields:[['date','Date',1,['date','jour']],['line','Ligne',0,['ligne','line','ilot','atelier','secteur']],['machine','Machine',1,['machine','equipement','moyen','installation']],['dur','Durée (min)',1,['duree min','duree','temps d arret','duree d arret','minutes','temps']],['cause','Cause',0,['cause','motif','origine','description','panne']],['status','Statut',0,['statut','etat','status']]]},
+  safety:{label:'Sécurité',fields:[['date','Date',1,['date','jour']],['kind','Type',1,['type','type d evenement','nature','categorie','gravite']],['where','Lieu',0,['lieu','zone','secteur','poste','endroit']],['desc','Description',0,['description','faits','detail','evenement']],['action','Action immédiate',0,['action immediate','action','mesure','mesures prises']]]},
+  actions:{label:"Plan d'actions",fields:[['what','Action',1,['action','actions','quoi','tache','description']],['who','Responsable',0,['responsable','qui','pilote','porteur']],['due','Échéance',0,['echeance','delai','date prevue','date limite','quand','pour le']],['domain','Domaine',0,['domaine','theme','categorie']],['status','Statut',0,['statut','etat','avancement','status']]]}
+};
+const SHEETHINT={prod:['prod','trs','rendement'],defects:['defaut','qualite','nc'],breakdowns:['panne','maint','arret'],safety:['secu','hse','accident'],actions:['action','pda','plan']};
+function score(h,s){if(!h)return 0;if(h===s)return 3;if(s.length<=3)return 0;if(h.startsWith(s+' ')||h.endsWith(' '+s))return 2;return h.includes(s)?1:0}
+function autoMap(type,heads){
+  const hs=heads.map(norm),pairs=[];
+  IMP[type].fields.forEach(([k,,,syn],fi)=>hs.forEach((h,ci)=>{const sc=Math.max(0,...syn.map(s=>score(h,s)));if(sc)pairs.push([sc,fi,k,ci])}));
+  pairs.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);const m={},used=new Set();
+  for(const[,,k,ci]of pairs)if(!(k in m)&&!used.has(ci)){m[k]=ci;used.add(ci)}
+  return m;
+}
+function guessType(name,heads){
+  const n=norm(name);let best='prod',bs=-1;
+  for(const t in IMP){const m=autoMap(t,heads);let sc=IMP[t].fields.filter(f=>f[2]&&f[0] in m).length*2+Object.keys(m).length*.5;if(SHEETHINT[t].some(h=>n.includes(h)))sc+=3;if(sc>bs){bs=sc;best=t}}
+  return best;
+}
+function pDate(v){
+  if(v instanceof Date&&!isNaN(v))return fmt(new Date(v.getTime()+72e5));
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return fmt(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))}
+  const s=String(v??'').trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return`${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${pad(m[2])}-${pad(m[1])}`}
+  return'';
+}
+function pNum(v){if(typeof v==='number')return isFinite(v)?v:null;const s=String(v??'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace(/[^0-9.\-]/g,'');if(!s)return null;const n=parseFloat(s);return isFinite(n)?n:null}
+function pDur(v){if(v instanceof Date&&v.getFullYear()<1901)return v.getHours()*60+v.getMinutes()+Math.round(v.getSeconds()/60);const m=String(v??'').trim().match(/^(\d+)\s*[:h]\s*(\d{1,2})$/);if(m)return+m[1]*60+ +m[2];return pNum(v)}
+const txt=v=>v instanceof Date?fmt(v):String(v??'').trim();
+const kindOf=s=>{const n=norm(s);return n.includes('presque')?'Presque-accident':n.includes('danger')?'Situation dangereuse':/accident/.test(n)?(/avec arret|aat|arret de travail/.test(n)&&!/sans arret/.test(n)?'Accident avec arrêt':'Accident sans arrêt'):null};
+const statusA=s=>{const n=norm(s);return/fait|sold|clos|termin|realis|ok/.test(n)?'Fait':/cours|demarr/.test(n)?'En cours':'À faire'};
+const statusB=s=>/ouvert|cours|attente/.test(norm(s))?'Ouverte':'Réparée';
+const domainOf=s=>{const n=norm(s);return DOMAINS.find(d=>n&&norm(d).split(' ')[0]&&n.includes(norm(d).split(' ')[0]))||(/secu|hse/.test(n)?'Sécurité':/qual/.test(n)?'Qualité':/maint/.test(n)?'Maintenance':/rh|equipe|format/.test(n)?'Équipe':/5s|amelio|kaizen/.test(n)?'5S / Amélioration':'Production')};
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+function convert(){
+  const{type,rows,hdr,map}=imp,data=rows.slice(hdr+1),ok=[],bad=[],newL=[],rates={},g=k=>r=>map[k]!=null?r[map[k]]:undefined;
+  const lineId=name=>{const n=norm(name);if(!n)return'';let l=S.cfg.lines.find(x=>norm(x.name)===n||norm(x.id)===n)||newL.find(x=>norm(x.name)===n);if(!l){l={id:'L'+hash(n),name:txt(name),rate:0};newL.push(l)}return l.id};
+  const get={};IMP[type].fields.forEach(([k])=>get[k]=g(k));
+  data.forEach((r,i)=>{
+    const row=i+hdr+2;if(!r||r.every(c=>c===''||c==null))return;
+    const miss=IMP[type].fields.filter(([k,,req])=>req&&(map[k]==null||txt(get[k](r))==='')).map(f=>f[1]);
+    if(miss.length)return bad.push({row,why:'manque '+miss.join(', ')});
+    if(type==='prod'){
+      const date=pDate(get.date(r)),open=pDur(get.open(r)),produced=pNum(get.produced(r));let down=pDur(get.down(r)),good=pNum(get.good(r));
+      if(down==null){const run=pDur(get.run(r));if(run!=null&&open!=null)down=open-run}
+      if(good==null){const sc=pNum(get.scrap(r));if(sc!=null&&produced!=null)good=produced-sc}
+      if(!date)return bad.push({row,why:'date illisible'});
+      if(open==null||open<=0)return bad.push({row,why:"temps d'ouverture illisible"});
+      if(down==null)return bad.push({row,why:'arrêts ou temps de marche manquant'});
+      if(produced==null)return bad.push({row,why:'pièces produites illisibles'});
+      if(good==null)return bad.push({row,why:'pièces bonnes ou rebuts manquants'});
+      if(down<0||down>open||good>produced||good<0)return bad.push({row,why:'valeurs incohérentes (arrêts > ouverture ou bonnes > produites)'});
+      const line=lineId(get.line(r)),rt=pNum(get.rate(r));if(rt&&!rates[line])rates[line]=rt;
+      const ex=ok.find(x=>x.line===line&&x.date===date);
+      if(ex){ex.open+=open;ex.down+=down;ex.produced+=produced;ex.good+=good;ex.n++}else ok.push({id:'x-'+line+'-'+date,date,line,open,down,produced,good,n:1});
+      return;
+    }
+    let o={};
+    if('date' in get){o.date=pDate(get.date(r));if(!o.date&&IMP[type].fields.find(f=>f[0]==='date')[2])return bad.push({row,why:'date illisible'})}
+    if(type==='defects'){o.line=map.line!=null?lineId(get.line(r)):'';o.type=txt(get.type(r));o.qty=pNum(get.qty(r))??1;o.comment=txt(get.comment(r))}
+    if(type==='breakdowns'){o.line=map.line!=null?lineId(get.line(r)):'';o.machine=txt(get.machine(r));o.dur=pDur(get.dur(r));if(o.dur==null)return bad.push({row,why:'durée illisible'});o.cause=txt(get.cause(r));o.status=map.status!=null?statusB(get.status(r)):'Réparée'}
+    if(type==='safety'){o.kind=kindOf(get.kind(r));if(!o.kind)return bad.push({row,why:'type non reconnu (presque-accident, situation dangereuse, accident…)'});o.where=txt(get.where(r));o.desc=txt(get.desc(r));o.action=txt(get.action(r))}
+    if(type==='actions'){o={what:txt(get.what(r)),who:txt(get.who(r)),due:map.due!=null?pDate(get.due(r)):'',domain:map.domain!=null?domainOf(get.domain(r)):'Production',status:map.status!=null?statusA(get.status(r)):'À faire'}}
+    o.id='x-'+hash(type+JSON.stringify(o));
+    if(!ok.some(x=>x.id===o.id))ok.push(o);
+  });
+  ok.forEach(x=>delete x.n);
+  imp.res={ok,bad,newL,rates};
+}
+function readSheet(){
+  const X=window.XLSX,ws=imp.wb.Sheets[imp.sheet];
+  imp.rows=X.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});
+  let best=0,bh=0;imp.rows.slice(0,15).forEach((r,i)=>{const n=r.filter(c=>typeof c==='string'&&c.trim()&&isNaN(+c)).length;if(n>best){best=n;bh=i}});
+  imp.hdr=bh;
+}
+function remap(keepType){const heads=imp.rows[imp.hdr]||[];if(!keepType)imp.type=guessType(imp.sheet,heads);imp.map=autoMap(imp.type,heads);convert()}
+async function openFile(f){
+  imp={name:f.name,loading:true};render(true);
+  try{const X=await loadX();const wb=X.read(await f.arrayBuffer(),{cellDates:true});imp={name:f.name,wb,sheet:wb.SheetNames[0]};readSheet();remap()}
+  catch(e){imp={name:f.name,err:e.message||'Fichier illisible'}}
+  render(true);
+}
+async function doImport(btn){
+  const{type,res}=imp;if(!res?.ok.length)return;btn.disabled=true;btn.textContent='Import en cours…';
+  const rows=res.ok.map(r=>({...r,updated:new Date().toISOString(),source:'excel'}));
+  let cfg=S.cfg,cfgCh=false;
+  if(res.newL.length||Object.keys(res.rates).length){cfg={...cfg,lines:[...cfg.lines.map(l=>!+l.rate&&res.rates[l.id]?{...l,rate:res.rates[l.id]}:l),...res.newL.map(l=>({...l,rate:res.rates[l.id]||0}))]};cfgCh=true}
+  const ids=new Set(rows.map(r=>r.id));
+  const dels=type==='prod'?S.prod.filter(p=>!ids.has(p.id)&&rows.some(r=>r.line===p.line&&r.date===p.date)).map(p=>p.id):[];
+  S.cfg=cfg;S[type]=[...S[type].filter(x=>!ids.has(x.id)&&!dels.includes(x.id)),...rows];
+  if(mode==='db'){try{if(cfgCh)await db.doc('config/main').set(cfg);await bulk([...rows.map(r=>()=>db.doc(`${type}/${r.id}`).set(r)),...dels.map(id=>()=>db.doc(`${type}/${id}`).delete())]);status('Import terminé')}catch(e){status('Import incomplet : relancez-le, les lignes déjà importées seront remplacées, pas doublées',1)}}
+  else{saveLocal();status('Import terminé (mode local)',1)}
+  imp={done:{n:rows.length,label:IMP[type].label,lines:res.newL.map(l=>l.name),noRate:cfg.lines.filter(l=>!+l.rate).map(l=>l.name),type}};render(true);
+}
+const showVal=(f,v)=>f==='line'?(imp.res.newL.find(l=>l.id===v)||{}).name||lineName(v):f==='date'||f==='due'?frDate(v):typeof v==='number'?num(v):v;
+function vImport(){
+  const help=`<div class="card"><h3>Préparer vos fichiers</h3><p class="note">Une feuille par sujet, une ligne de titres puis une ligne par enregistrement. Les noms de colonnes n'ont pas besoin d'être exacts : l'outil les reconnaît et vous pouvez corriger.</p>
+  <div class="scroll"><table><thead><tr><th>Sujet</th><th>Colonnes attendues (* obligatoires)</th></tr></thead><tbody>${Object.values(IMP).map(t=>`<tr style="cursor:default"><td>${t.label}</td><td>${t.fields.map(f=>f[1]+(f[2]?' *':'')).join(' · ')}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note" style="margin-top:10px">Production : une ligne par ligne de production et par jour, ou par équipe (les équipes d'une même journée sont additionnées). Il faut les arrêts <i>ou</i> le temps de marche, et les pièces bonnes <i>ou</i> les rebuts. Les temps sont en minutes (90 ou 1:30). Réimporter le même fichier remplace les données, sans doublon.</p>
+  <div class="row"><button id="tpl">Télécharger le modèle Excel</button><span class="note" id="tplMsg"></span></div></div>`;
+  let body='';
+  if(!imp)body='';
+  else if(imp.loading)body=`<p class="note">Lecture de ${esc(imp.name)}…</p>`;
+  else if(imp.err)body=`<p class="bad">${esc(imp.name)} : ${esc(imp.err)}</p>`;
+  else if(imp.done){const d=imp.done;body=`<div class="card" style="background:var(--panel2)"><h3>${num(d.n)} enregistrement(s) importé(s) : ${esc(d.label)}</h3>${d.lines.length?`<p>Lignes créées : ${esc(d.lines.join(', '))}.</p>`:''}${d.type==='prod'&&d.noRate.length?`<p class="bad">Cadence théorique manquante pour : ${esc(d.noRate.join(', '))}. Le TRS ne peut pas être calculé sans elle : renseignez-la dans <a href="#reglages" style="color:var(--c3)">Réglages</a>.</p>`:''}<div class="row"><a class="btn" href="#brief" style="display:inline-grid;place-items:center;text-decoration:none">Voir le brief du jour</a><span class="note">Importez la feuille suivante avec le bouton ci-dessus.</span></div></div>`}
+  else{
+    const heads=imp.rows[imp.hdr]||[],r=imp.res,f=IMP[imp.type].fields,colName=i=>txt(heads[i])||('Colonne '+(i+1));
+    body=`<div class="fgrid"><label for="impSheet">Feuille<select id="impSheet">${imp.wb.SheetNames.map(n=>`<option${n===imp.sheet?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+    <label for="impType">Ce que contient la feuille<select id="impType">${Object.entries(IMP).map(([k,t])=>`<option value="${k}"${k===imp.type?' selected':''}>${t.label}</option>`).join('')}</select></label>
+    <label for="impHdr">Ligne des titres<input id="impHdr" type="number" min="1" max="${Math.max(1,imp.rows.length)}" value="${imp.hdr+1}"></label></div>
+    <h3 style="margin-top:20px">Correspondance des colonnes</h3><div class="fgrid">${f.map(([k,l,req])=>`<label for="m_${k}">${l}${req?' *':''}<select id="m_${k}" data-map="${k}"><option value="">— Aucune —</option>${heads.map((h,i)=>`<option value="${i}"${imp.map[k]===i?' selected':''}>${esc(colName(i))}</option>`).join('')}</select></label>`).join('')}</div>
+    <h3 style="margin-top:20px">Aperçu</h3>
+    <p><b class="${r.ok.length?'good':'bad'}">${num(r.ok.length)} enregistrement(s) prêt(s)</b>${r.bad.length?` · <span class="bad">${r.bad.length} ligne(s) écartée(s)</span>`:''}${r.newL.length?` · lignes à créer : ${esc(r.newL.map(l=>l.name).join(', '))}`:''}</p>
+    ${r.bad.length?`<p class="note">${r.bad.slice(0,6).map(b=>`Ligne ${b.row} : ${esc(b.why)}`).join('<br>')}${r.bad.length>6?'<br>…':''}</p>`:''}
+    ${r.ok.length?`<div class="scroll"><table><thead><tr>${SCH[imp.type].fields.map(x=>`<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${r.ok.slice(0,8).map(o=>`<tr style="cursor:default">${SCH[imp.type].fields.map(x=>`<td>${esc(showVal(x[0],o[x[0]]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+    <div class="row" style="margin-top:14px"><button class="pri" id="impGo"${r.ok.length?'':' disabled'}>Importer ${num(r.ok.length)} enregistrement(s)</button><button id="impCancel">Annuler</button></div>`;
+  }
+  return`<section class="v"><div class="card"><h2>Importer vos fichiers Excel</h2><p class="note">Fichiers .xlsx, .xls ou .csv. Le fichier est lu dans votre navigateur ; seules les données importées sont enregistrées dans le Copilote.</p>
+  <label for="impFile" style="margin-top:6px">Choisir un fichier<input id="impFile" type="file" accept=".xlsx,.xls,.xlsm,.csv"></label>
+  ${imp?`<div style="margin-top:18px">${imp.name&&!imp.done?`<p class="note">Fichier : ${esc(imp.name)}</p>`:''}${body}</div>`:''}</div>${help}</section>`;
+}
+async function template(btn){
+  const msg=$('#tplMsg');
+  try{const X=await loadX(),t=today(),y=parse(addD(t,-1));
+    const sh={'Production':[['Date','Ligne',"Temps d'ouverture (min)",'Arrêts (min)','Pièces produites','Pièces bonnes','Cadence (pcs/h)'],[y,'Emboutissage',450,35,3100,3040,600]],
+      'Défauts':[['Date','Ligne','Défaut','Quantité','Commentaire'],[y,'Emboutissage','Bavure',12,'Autocontrôle opérateur']],
+      'Pannes':[['Date','Ligne','Machine','Durée (min)','Cause','Statut'],[y,'Emboutissage','Presse P3',45,'Capteur défaillant','Réparée']],
+      'Sécurité':[['Date','Type','Lieu','Description','Action immédiate'],[y,'Presque-accident','Allée cariste','Piéton hors passage protégé','Rappel des règles']],
+      'Actions':[['Action','Responsable','Échéance','Domaine','Statut'],['Remplacer le capteur presse P3','Maintenance',parse(addD(t,7)),'Maintenance','À faire']]};
+    const wb=X.utils.book_new();
+    for(const[n,a]of Object.entries(sh)){const ws=X.utils.aoa_to_sheet(a,{cellDates:true,dateNF:'dd/mm/yyyy'});ws['!cols']=a[0].map(h=>({wch:Math.max(14,h.length+3)}));X.utils.book_append_sheet(wb,ws,n)}
+    const buf=X.write(wb,{type:'array',bookType:'xlsx'});
+    const dl=await (window.claude?.use?claude.use('downloads'):null);
+    if(!dl){msg.textContent='Téléchargement indisponible ici : ouvrez la page sur claude.ai.';return}
+    await dl.save({filename:'modele-copilote-atelier.xlsx',data:buf});msg.textContent='Modèle enregistré. La ligne 2 de chaque feuille est un exemple à remplacer.';
+  }catch(e){msg.textContent=e.code==='declined'?'Téléchargement annulé.':'Téléchargement impossible : '+(e.message||e.code||'erreur')}
+}
+
+const VIEWS={brief:vBrief,production:vProd,actions:vActions,qualite:vQual,maintenance:vMaint,securite:vSafe,equipe:vTeam,agents:vAgents,copilote:vChat,import:vImport,reglages:vSet};
 function render(force){
   const v=$('#view'),a=document.activeElement;
   if(!force&&v.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pending=true;return}
@@ -487,7 +633,7 @@ function render(force){
   $('#sub').textContent=`${S.cfg.site||'Mon atelier'} · ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}`;
   if(mode==='wait'){v.innerHTML='<p class="note">Connexion aux données de l\'atelier…</p>';return}
   const empty=!S.cfg.lines.length&&!S.prod.length;
-  v.innerHTML=empty&&!['reglages','copilote'].includes(tab)?vEmpty():VIEWS[tab]();
+  v.innerHTML=empty&&!['reglages','copilote','import'].includes(tab)?vEmpty():VIEWS[tab]();
   if(tab==='copilote')drawChat();
   if(tab==='agents')drawRun();
 }
@@ -622,6 +768,9 @@ document.addEventListener('click',async e=>{
   else if(b.dataset.ask){const p=PRESETS[b.dataset.ask];send(p[1])}
   else if(b.dataset.cell){const[l,d]=b.dataset.cell.split('|'),o=oee(S.prod.filter(r=>r.line===l&&r.date===d)),r=S.prod.find(x=>x.line===l&&x.date===d);$('#cellinfo').textContent=`${lineName(l)}, ${frDate(d)} : TRS ${P(o.T)} = dispo ${P(o.A)} × perf ${P(o.P)} × qualité ${P(o.Q)} · ${num(r?.down)} min d'arrêt, ${num(o.pr-o.good)} rebuts.`}
   else if(b.dataset.sk){const k=b.dataset.sk,cfg={...S.cfg,skills:{...S.cfg.skills,[k]:((S.cfg.skills[k]||0)+1)%5}};putCfg(cfg)}
+  else if(b.id==='impGo')doImport(b);
+  else if(b.id==='impCancel'){imp=null;render(true)}
+  else if(b.id==='tpl')template(b);
   else if(b.id==='seed'||b.id==='seed2')seed();
   else if(b.id==='wipe')wipe();
   else if(b.id==='addLine')$('#lnList').insertAdjacentHTML('beforeend',lineRow({id:'',name:'',rate:''}));
@@ -639,7 +788,12 @@ document.addEventListener('submit',e=>{
     status('Réglages enregistrés');location.hash='#brief';}
 });
 document.addEventListener('input',e=>{if(e.target.id==='aq'){actFilter.q=e.target.value;const p=e.target.selectionStart;render(true);const n=$('#aq');n.focus();n.setSelectionRange(p,p)}});
-document.addEventListener('change',e=>{if(e.target.id==='ast'){actFilter.st=e.target.value;render(true)}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='ast'){actFilter.st=t.value;render(true)}
+  else if(t.id==='impFile'&&t.files[0])openFile(t.files[0]);
+  else if(t.id==='impSheet'){imp.sheet=t.value;readSheet();remap();render(true)}
+  else if(t.id==='impType'){imp.type=t.value;remap(true);render(true)}
+  else if(t.id==='impHdr'){imp.hdr=Math.max(0,Math.min(imp.rows.length-1,(+t.value||1)-1));remap(true);render(true)}
+  else if(t.dataset.map){if(t.value==='')delete imp.map[t.dataset.map];else imp.map[t.dataset.map]=+t.value;convert();render(true)}});
 document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#chatForm').requestSubmit()}});
 addEventListener('claude:export',e=>e.detail?.setRows?.('#tbl-actions',S.actions.map(a=>({Action:a.what,Responsable:a.who,'Échéance':a.due,Domaine:a.domain,Statut:a.status}))));
 function route(){const h=location.hash.slice(1);tab=VIEWS[h]?h:'brief';render(true);window.scrollTo(0,0)}

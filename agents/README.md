@@ -32,6 +32,13 @@ Les agents travaillent sur les données du **Copilote d'atelier**
 - Toute action proposée a un responsable, une échéance et une justification.
 - L'humain valide : pas d'envoi de mail, pas d'action ajoutée au plan sans accord.
 
+## D'où viennent les données
+
+Les fichiers Excel de l'atelier (modèle : `copilote-atelier/modele-copilote-atelier.xlsx`) sont
+importés dans le Copilote par l'onglet « Import Excel ». Les colonnes sont reconnues automatiquement,
+les équipes d'une même journée sont additionnées, et un réimport met à jour sans créer de doublon.
+Les agents ne lisent que la base du Copilote : un fichier non importé leur reste invisible.
+
 ## Où sont les données
 
 Base de données du Copilote, artifact `44e089ae-419d-429b-9c2c-e4cf444b0ad4` :
