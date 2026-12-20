@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Copilote d'atelier</title>
-<meta name="claude:search" content="Application de pilotage d'atelier de production : brief du jour, TRS par ligne en carte de chaleur, plan d'actions, qualité, maintenance, sécurité et matrice de polyvalence. On saisit la production, les défauts, les pannes et les événements sécurité, et un assistant IA rédige le point du matin, le rapport hebdo, les 8D et les causeries. Fond bleu nuit, cellules colorées du bleu au rouge, style tableau de bord industriel ou cockpit de production. Import des fichiers Excel avec reconnaissance automatique des colonnes. Une équipe d'agents IA spécialisés (brief, rapport hebdo, qualité, maintenance, sécurité, plan d'actions, équipe) analyse les données et propose des actions à valider.">
+<meta name="claude:search" content="Application de pilotage d'atelier de production : brief du jour, TRS par ligne en carte de chaleur, plan d'actions, qualité, maintenance, sécurité et matrice de polyvalence. On saisit la production, les défauts, les pannes et les événements sécurité, et un assistant IA rédige le point du matin, le rapport hebdo, les 8D et les causeries. Fond blanc, cellules colorées du bleu au rouge, style tableau de bord industriel ou cockpit de production. Import des fichiers Excel avec reconnaissance automatique des colonnes. Une équipe d'agents IA spécialisés (brief, rapport hebdo, qualité, maintenance, sécurité, plan d'actions, équipe) analyse les données et propose des actions à valider.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b1433;--panel:#121d47;--panel2:#18255a;--line:#26357a;--ink:#eef1ff;--mute:#a9b3e0;--c1:#3b4fd8;--c2:#4fc1c6;--c3:#f7e463;--c4:#e8452c;--hd:"Red Hat Display",system-ui,sans-serif}
+:root{color-scheme:light;--bg:#ffffff;--panel:#f4f5f9;--panel2:#e9ecf4;--line:#d9deea;--ink:#10162f;--mute:#59617f;--red:#c32f17;--teal:#0f7f85;--focus:#3b4fd8;--c1:#3b4fd8;--c2:#4fc1c6;--c3:#f7e463;--c4:#e8452c;--hd:"Red Hat Display",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
@@ -19,42 +19,45 @@ h2{font-size:clamp(22px,2.6vw,28px);font-weight:800;margin-bottom:14px}
 h3{font-size:18px;font-weight:700;margin-bottom:10px}
 p{margin:0 0 10px}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+body::before{content:"";display:block;height:6px;background:linear-gradient(90deg,var(--c4) 0 25%,var(--c3) 0 50%,var(--c2) 0 75%,var(--c1) 0)}
 header{padding-top:22px;padding-bottom:12px}
+h1{color:#0b1433}
 .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
 .sub{color:var(--mute);margin-top:6px}
 #status{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
-#status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c2)}
-#status.warn::before{background:var(--c3)}
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+#status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--teal)}
+#status.warn::before{background:#d4a800}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 6px 12px -10px #10162f33}
 nav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 nav a{flex:none;color:var(--mute);text-decoration:none;padding:12px 14px;font-weight:500;border-bottom:3px solid transparent;min-height:44px}
-nav a[aria-current]{color:var(--ink);border-color:var(--c3)}
-nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,tr:focus-visible,.mx button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
+nav a[aria-current]{color:var(--ink);border-color:var(--c1);font-weight:700}
+nav a:hover{color:var(--ink)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,tr:focus-visible,.mx button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 main{padding-block:24px 56px}
 section.v{display:grid;gap:20px}
-.card{background:var(--panel);border-radius:14px;padding:18px}
+.card{background:var(--panel);border-radius:14px;padding:18px;border:1px solid var(--line)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
 .hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px}
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.kpi{background:var(--panel2);border-radius:12px;padding:14px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
 .kpi b{display:block;font:800 clamp(28px,3.4vw,38px)/1 var(--hd);margin:6px 0 4px}
 .kpi small,.note{color:var(--mute);font-size:14px}
-.bad{color:#ff8a73}.good{color:#7fe3e6}
+.bad{color:var(--red)}.good{color:var(--teal)}
 /* heatmap */
 .hm{display:grid;gap:3px;margin-top:8px}
 .hm .lb{font-size:14px;color:var(--mute);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}
 .hm .dh{font-size:13px;color:var(--mute);text-align:center}
 .hm .c{aspect-ratio:1/1.1;border-radius:5px;display:grid;place-items:center;font:700 13px var(--hd);color:#0b1433;border:0;padding:0;cursor:pointer;min-height:24px}
 .hm .c.na{background:transparent;border:1px dashed var(--line);color:var(--mute);cursor:default}
-@media(max-width:640px){.hm .c span,.hm .dh.x{visibility:hidden}}
+@media(max-width:640px){.hm{gap:2px}.hm .c{aspect-ratio:auto;height:30px;min-height:0;border-radius:3px}.hm .c span,.hm .dh.x{visibility:hidden}.hm .lb{font-size:13px}}
 .legend{display:flex;margin-top:14px;border-radius:6px;overflow:hidden;font-size:13px;font-weight:700;color:#0b1433}
 .legend span{flex:1;padding:4px 8px;text-align:center}
 #cellinfo{min-height:24px;margin-top:10px;color:var(--mute);font-size:15px}
 /* problems */
 ol.pb{margin:0;padding:0;list-style:none;display:grid;gap:10px}
 ol.pb li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:12px;align-items:start}
-ol.pb li::before{content:"";width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--c3)}
+ol.pb li::before{content:"";width:10px;height:10px;border-radius:50%;margin-top:7px;background:#e0bf00}
 ol.pb li.h::before{background:var(--c4)}
 ol.pb li.l::before{background:var(--c2)}
 /* bars */
@@ -75,12 +78,14 @@ tbody tr:hover{background:var(--panel2)}
 tr.late td:first-child{box-shadow:inset 4px 0 var(--c4)}
 tr.done{opacity:.6}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:700;color:#0b1433;background:var(--c2)}
-.pill.y{background:var(--c3)}.pill.r{background:var(--c4);color:#fff}.pill.b{background:var(--c1);color:#fff}
+.pill.y{background:var(--c3)}.pill{border:1px solid #10162f14}.pill.r{background:var(--c4);color:#fff}.pill.b{background:var(--c1);color:#fff}
 .empty{color:var(--mute);padding:10px 0}
 /* controls */
-button,.btn{font:700 15px "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
-button.pri{background:var(--c3);color:#0b1433;border-color:var(--c3)}
-button.danger{background:transparent;border-color:var(--c4);color:#ff8a73}
+button,.btn{font:700 15px "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #c5cbdc;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover,.btn:hover{border-color:var(--ink)}
+button.pri{background:#0b1433;color:#fff;border-color:#0b1433}
+button.pri:hover{background:var(--c1);border-color:var(--c1)}
+button.danger{background:transparent;border-color:var(--red);color:var(--red)}
 button:disabled{opacity:.5;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .row.sp{justify-content:space-between}
@@ -88,8 +93,8 @@ input,select,textarea{font:16px "Red Hat Text",system-ui,sans-serif;color:var(--
 textarea{min-height:110px;resize:vertical}
 label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(560px,calc(100vw - 32px))}
-dialog::backdrop{background:#050a1dcc}
+dialog{background:var(--bg);box-shadow:0 20px 60px #10162f40;color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:#10162f88}
 dialog form{display:grid;gap:14px}
 /* matrix */
 .mx{border-collapse:separate;border-spacing:3px}
@@ -97,7 +102,7 @@ dialog form{display:grid;gap:14px}
 .mx th.pn{text-align:left}
 .mx td{border:0;padding:0}
 .mx button{width:100%;min-width:44px;padding:0;border:0;border-radius:7px;font-family:var(--hd);font-size:16px;color:#0b1433}
-.lv0{background:#27315f!important;color:var(--mute)!important}.lv1{background:#e8452c!important;color:#fff!important}.lv2{background:#f7e463!important}.lv3{background:#4fc1c6!important}.lv4{background:#3b4fd8!important;color:#fff!important}
+.lv0{background:#e6e9f2!important;color:var(--mute)!important}.lv1{background:#e8452c!important;color:#fff!important}.lv2{background:#f7e463!important}.lv3{background:#4fc1c6!important}.lv4{background:#3b4fd8!important;color:#fff!important}
 /* chat */
 .chat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,280px);gap:20px}
 @media(max-width:820px){.chat{grid-template-columns:minmax(0,1fr)}}
@@ -105,15 +110,16 @@ dialog form{display:grid;gap:14px}
 .msg{padding:12px 14px;border-radius:12px;white-space:pre-wrap;max-width:100%}
 .msg.u{background:var(--panel2);justify-self:end;max-width:85%}
 .msg.a{background:var(--bg);border:1px solid var(--line)}
+.msg.u{background:#0b1433!important;color:#fff}
 .presets{display:grid;gap:8px}
 .presets button{text-align:left;font-weight:500}
-.safe{font:800 clamp(64px,10vw,120px)/1 var(--hd);color:var(--c2)}
+.safe{font:800 clamp(64px,10vw,120px)/1 var(--hd);color:var(--teal)}
 .agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
-.ag{background:var(--panel2);border-radius:12px;padding:16px;display:grid;gap:8px;align-content:start;border-top:4px solid var(--c)}
-.ag h3{margin:0}.ag .r{font-size:13px;font-weight:700;color:var(--c)}
+.ag{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:8px;align-content:start;border-top:4px solid var(--c)}
+.ag h3{margin:0}.ag .r{font-size:13px;font-weight:700;color:var(--mute)}
 .ag p{margin:0;font-size:15px}.ag .note{font-size:13px}
 .ag button{justify-self:start;margin-top:4px}
-#runOut .txt{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+#runOut .txt{white-space:pre-wrap;background:var(--bg);line-height:1.6;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
 .prop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
 .prop small{color:var(--mute);display:block}
 .hist{display:grid;gap:6px}
@@ -272,7 +278,7 @@ function vEmpty(){
   return`<section class="card empty-state"><div class="ill" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="background:${cols[(i*7+i%3)%4]};opacity:${.35+(i%5)/8}"></i>`).join('')}</div>
   <h2>Votre atelier n'est pas encore configuré</h2>
   <p class="note" style="max-width:60ch">Importez vos fichiers Excel de production, défauts, pannes, sécurité et actions : les lignes sont créées automatiquement. Vous pouvez aussi tout saisir à la main. Pour découvrir l'outil, chargez un atelier d'exemple (5 lignes, 13 jours de données) que vous pourrez effacer ensuite.</p>
-  <div class="row" style="justify-content:center"><a class="btn" href="#import" style="display:inline-grid;place-items:center;text-decoration:none;background:var(--c3);color:#0b1433;border-color:var(--c3)">Importer mes fichiers Excel</a><button id="seed">Charger l'atelier d'exemple</button><a class="btn" href="#reglages" style="display:inline-grid;place-items:center;text-decoration:none">Configurer mon atelier</a></div></section>`;
+  <div class="row" style="justify-content:center"><a class="btn" href="#import" style="display:inline-grid;place-items:center;text-decoration:none;background:#0b1433;color:#fff;border-color:#0b1433">Importer mes fichiers Excel</a><button id="seed">Charger l'atelier d'exemple</button><a class="btn" href="#reglages" style="display:inline-grid;place-items:center;text-decoration:none">Configurer mon atelier</a></div></section>`;
 }
 
 function vBrief(){
@@ -281,14 +287,14 @@ function vBrief(){
   const sc7=oee(inR(S.prod,addD(t,-7),t));const bd7=inR(S.breakdowns,addD(t,-7),t).reduce((s,b)=>s+(+b.dur||0),0);
   const ds=daysSafe(),od=overdue().length;
   const delta=o&&o7?Math.round((o.T-o7.T)*100):null;
-  const hm=`<div class="hm" style="grid-template-columns:minmax(70px,130px) repeat(14,minmax(0,1fr))"><span></span>${days.map((d,i)=>`<span class="dh${i%2?' x':''}">${frDay(d)}<br>${parse(d).getDate()}</span>`).join('')}
+  const hm=`<div class="hm" style="grid-template-columns:minmax(64px,130px) repeat(14,minmax(0,1fr))"><span></span>${days.map((d,i)=>`<span class="dh${i%2?' x':''}">${frDay(d)}<br>${parse(d).getDate()}</span>`).join('')}
   ${S.cfg.lines.map(l=>`<span class="lb" title="${esc(l.name)}">${esc(l.name)}</span>${days.map(d=>{const x=oee(S.prod.filter(r=>r.line===l.id&&r.date===d));return x?`<button class="c" style="background:${color(x.T)}" data-cell="${esc(l.id)}|${d}" aria-label="${esc(l.name)} ${frDate(d)} TRS ${P(x.T)}"><span>${Math.round(x.T*100)}</span></button>`:`<span class="c na" title="Pas de saisie"></span>`}).join('')}`).join('')}</div>`;
   const tg=+S.cfg.target||75;
   const pb=problems().slice(0,6);
   return`<section class="v">
   <div class="hero">
     <div class="card">
-      <div class="row sp"><h2 style="margin:0">TRS par ligne, 14 derniers jours</h2>${addBtn('prod','Saisir la production')}</div>
+      <div class="row sp"><h2 style="margin:0">TRS par ligne, 14 derniers jours</h2><div class="row"><a class="btn" href="#import" style="display:inline-grid;place-items:center;text-decoration:none">Importer Excel</a>${addBtn('prod','Saisir la production')}</div></div>
       ${hm}
       <div class="legend"><span style="background:var(--c4)">&lt; ${Math.round(tg*.87)} %</span><span style="background:var(--c3)">${Math.round(tg*.87)}–${tg} %</span><span style="background:var(--c2)">${tg}–${Math.round(tg*1.07)} %</span><span style="background:var(--c1);color:#fff">&gt; ${Math.round(tg*1.07)} %</span></div>
       <div id="cellinfo">Touchez une case pour voir le détail disponibilité × performance × qualité.</div>
@@ -297,7 +303,7 @@ function vBrief(){
       ${kpi('TRS atelier · '+frDate(ld),P(o?.T),delta==null?'objectif '+tg+' %':`${delta>=0?'+':''}${delta} pts vs 7 jours précédents`,o&&o.T<target()?'bad':'good')}
       ${kpi('Rebuts · 7 jours',P(sc7?.scrap),num(sc7?(sc7.pr-sc7.good):0)+' pièces')}
       ${kpi('Arrêts pannes · 7 jours',(bd7/60).toFixed(1).replace('.',',')+' h',inR(S.breakdowns,addD(t,-7),t).length+' panne(s)')}
-      ${kpi('Jours sans accident',ds==null?'–':ds,'avec arrêt',ds!=null&&ds<30?'bad':'good')}
+      ${kpi('Jours sans accident',ds==null?'–':ds,ds==null?'date à renseigner dans Réglages':'avec arrêt',ds!=null&&ds<30?'bad':'good')}
       ${kpi('Actions en retard',od,S.actions.filter(a=>a.status!=='Fait').length+' ouvertes',od?'bad':'good')}
     </div>
   </div>
@@ -356,7 +362,7 @@ function vSafe(){
 
 function vTeam(){
   const{people,posts,skills}=S.cfg;
-  if(!people.length||!posts.length)return`<section class="card"><h2>Matrice de polyvalence</h2><p class="note">Ajoutez vos opérateurs et vos postes dans <a href="#reglages" style="color:var(--c3)">Réglages</a>.</p></section>`;
+  if(!people.length||!posts.length)return`<section class="card"><h2>Matrice de polyvalence</h2><p class="note">Ajoutez vos opérateurs et vos postes dans <a href="#reglages" style="color:var(--c1)">Réglages</a>.</p></section>`;
   const cov=coverage();
   return`<section class="v"><div class="card"><h2>Matrice de polyvalence</h2><p class="note">Touchez une case pour changer le niveau : ${LEVELS.map((l,i)=>`<span class="pill lv${i}">${i}</span> ${l}`).join(' · ')}</p>
   <div class="scroll"><table class="mx"><thead><tr><th class="pn">Opérateur</th>${posts.map(p=>`<th>${esc(p)}</th>`).join('')}</tr></thead><tbody>
@@ -415,6 +421,7 @@ const AGENTS=[
    task:"Mission : faire la revue complète de l'atelier, comme un responsable de production expérimenté. Lis tous les domaines. Livrable : les 5 priorités de la semaine classées par impact (sécurité d'abord, puis qualité client, puis TRS), pour chacune le constat chiffré, la cause probable et l'action recommandée, puis les risques à surveiller. Propose les actions qui manquent (5 au plus)."}
 ];
 const DOM_LIST=['kpi','production','qualite','maintenance','securite','actions','equipe'];
+const DOM_FR={kpi:'indicateurs',production:'production',qualite:'qualité',maintenance:'maintenance',securite:'sécurité',actions:'plan d\'actions',equipe:'équipe'};
 const r2=x=>x==null||!isFinite(x)?null:Math.round(x*1000)/10;
 function dataFor(d){
   const t=today(),ld=lastDay(),c=S.cfg;
@@ -441,11 +448,11 @@ function vAgents(){
   return`<section class="v">
   <div class="card"><div class="row sp" style="margin-bottom:6px"><h2 style="margin:0">Votre équipe d'agents</h2></div>
   <p class="note" style="max-width:75ch">Chaque agent lit les données de l'atelier, analyse son domaine, rédige son livrable et vous propose des actions. Rien n'est ajouté au plan sans votre validation.</p>
-  <div class="agents">${AGENTS.map(a=>{const l=last(a.id),on=live[a.id]?.status==='running';return`<div class="ag" style="--c:${a.c}"><span class="r">${esc(a.role)}</span><h3>${esc(a.name)}</h3><p>${esc(a.does)}</p><span class="note">${esc(a.when)} · lit : ${a.reads.join(', ')}</span><span class="note">${l?'Dernier passage : '+esc(when(l.date))+(l.source==='planifié'?' (automatique)':''):'Jamais lancé'}</span><button class="${a.id==='brief'?'pri':''}" data-run="${a.id}"${on?' disabled':''}>${on?'En cours…':'Lancer'}</button></div>`}).join('')}</div></div>
+  <div class="agents">${AGENTS.map(a=>{const l=last(a.id),on=live[a.id]?.status==='running';return`<div class="ag" style="--c:${a.c}"><span class="r">${esc(a.role)}</span><h3>${esc(a.name)}</h3><p>${esc(a.does)}</p><span class="note">${esc(a.when)} · lit : ${a.reads.map(d=>DOM_FR[d]).join(', ')}</span><span class="note">${l?'Dernier passage : '+esc(when(l.date))+(l.source==='planifié'?' (automatique)':''):'Jamais lancé'}</span><button class="${a.id==='brief'?'pri':''}" data-run="${a.id}"${on?' disabled':''}>${on?'En cours…':'Lancer'}</button></div>`}).join('')}</div></div>
   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
     <div class="card" id="runOut"></div>
-    <div class="card"><h3>Historique des livrables</h3>${all.length?`<div class="hist">${all.slice(0,15).map(r=>`<button data-view="${esc(r.id)}"${r.id===viewRun?' aria-current="true" style="border-color:var(--c3)"':''}><span>${esc(agOf(r.agent).name)}</span><span class="note">${esc(when(r.date))}</span></button>`).join('')}</div>`:'<p class="empty">Les livrables des agents s\'afficheront ici, pour vous et pour les personnes avec qui vous partagez cette page.</p>'}
-    <h3 style="margin-top:20px">Passages automatiques prévus</h3><ul class="sched"><li><b>Lun–sam 5 h 45</b><span>Agent brief du matin : livrable déposé ici + brouillon de mail</span></li><li><b>Lundi 7 h 15</b><span>Agents maintenance et plan d'actions (relances)</span></li><li><b>Vendredi 13 h 30</b><span>Agent rapport hebdo : brouillon de mail pour vos responsables</span></li></ul><p class="note" style="margin-top:8px">Ces passages tournent en tâches planifiées une fois activés par Claude depuis votre session.</p></div>
+    <div class="card"><h3>Historique des livrables</h3>${all.length?`<div class="hist">${all.slice(0,15).map(r=>`<button data-view="${esc(r.id)}"${r.id===viewRun?' aria-current="true" style="border-color:var(--c1);border-width:2px"':''}><span>${esc(agOf(r.agent).name)}</span><span class="note">${esc(when(r.date))}</span></button>`).join('')}</div>`:'<p class="empty">Les livrables des agents s\'afficheront ici, pour vous et pour les personnes avec qui vous partagez cette page.</p>'}
+    <h3 style="margin-top:20px">Passages automatiques <span class="pill y">à activer</span></h3><ul class="sched"><li><b>Lun–sam 5 h 45</b><span>Agent brief du matin : livrable déposé ici + brouillon de mail</span></li><li><b>Lundi 7 h 15</b><span>Agents maintenance et plan d'actions (relances)</span></li><li><b>Vendredi 13 h 30</b><span>Agent rapport hebdo : brouillon de mail pour vos responsables</span></li></ul><p class="note" style="margin-top:8px">Pas encore actifs : ils fonctionneront en tâches planifiées une fois activés par Claude depuis votre session. D'ici là, lancez les agents à la main.</p></div>
   </div></section>`;
 }
 function drawRun(){
@@ -590,7 +597,7 @@ function vImport(){
   if(!imp)body='';
   else if(imp.loading)body=`<p class="note">Lecture de ${esc(imp.name)}…</p>`;
   else if(imp.err)body=`<p class="bad">${esc(imp.name)} : ${esc(imp.err)}</p>`;
-  else if(imp.done){const d=imp.done;body=`<div class="card" style="background:var(--panel2)"><h3>${num(d.n)} enregistrement(s) importé(s) : ${esc(d.label)}</h3>${d.lines.length?`<p>Lignes créées : ${esc(d.lines.join(', '))}.</p>`:''}${d.type==='prod'&&d.noRate.length?`<p class="bad">Cadence théorique manquante pour : ${esc(d.noRate.join(', '))}. Le TRS ne peut pas être calculé sans elle : renseignez-la dans <a href="#reglages" style="color:var(--c3)">Réglages</a>.</p>`:''}<div class="row"><a class="btn" href="#brief" style="display:inline-grid;place-items:center;text-decoration:none">Voir le brief du jour</a><span class="note">Importez la feuille suivante avec le bouton ci-dessus.</span></div></div>`}
+  else if(imp.done){const d=imp.done;body=`<div class="card" style="background:var(--bg);border-color:var(--teal)"><h3>${num(d.n)} enregistrement(s) importé(s) : ${esc(d.label)}</h3>${d.lines.length?`<p>Lignes créées : ${esc(d.lines.join(', '))}.</p>`:''}${d.type==='prod'&&d.noRate.length?`<p class="bad">Cadence théorique manquante pour : ${esc(d.noRate.join(', '))}. Le TRS ne peut pas être calculé sans elle : renseignez-la dans <a href="#reglages" style="color:var(--c1)">Réglages</a>.</p>`:''}<div class="row"><a class="btn" href="#brief" style="display:inline-grid;place-items:center;text-decoration:none">Voir le brief du jour</a><span class="note">Importez la feuille suivante avec le bouton ci-dessus.</span></div></div>`}
   else{
     const heads=imp.rows[imp.hdr]||[],r=imp.res,f=IMP[imp.type].fields,colName=i=>txt(heads[i])||('Colonne '+(i+1));
     body=`<div class="fgrid"><label for="impSheet">Feuille<select id="impSheet">${imp.wb.SheetNames.map(n=>`<option${n===imp.sheet?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
