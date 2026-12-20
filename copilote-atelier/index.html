@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copilote d'atelier</title>
+<meta name="claude:search" content="Application de pilotage d'atelier de production : brief du jour, TRS par ligne en carte de chaleur, plan d'actions, qualité, maintenance, sécurité et matrice de polyvalence. On saisit la production, les défauts, les pannes et les événements sécurité, et un assistant IA rédige le point du matin, le rapport hebdo, les 8D et les causeries. Fond bleu nuit, cellules colorées du bleu au rouge, style tableau de bord industriel ou cockpit de production.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d47;--panel2:#18255a;--line:#26357a;--ink:#eef1ff;--mute:#a9b3e0;--c1:#3b4fd8;--c2:#4fc1c6;--c3:#f7e463;--c4:#e8452c;--hd:"Red Hat Display",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--hd);line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);font-weight:800}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:800;margin-bottom:14px}
+h3{font-size:18px;font-weight:700;margin-bottom:10px}
+p{margin:0 0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+header{padding-top:22px;padding-bottom:12px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
+.sub{color:var(--mute);margin-top:6px}
+#status{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+#status::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c2)}
+#status.warn::before{background:var(--c3)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;color:var(--mute);text-decoration:none;padding:12px 14px;font-weight:500;border-bottom:3px solid transparent;min-height:44px}
+nav a[aria-current]{color:var(--ink);border-color:var(--c3)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,tr:focus-visible,.mx button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
+main{padding-block:24px 56px}
+section.v{display:grid;gap:20px}
+.card{background:var(--panel);border-radius:14px;padding:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--panel2);border-radius:12px;padding:14px}
+.kpi b{display:block;font:800 clamp(28px,3.4vw,38px)/1 var(--hd);margin:6px 0 4px}
+.kpi small,.note{color:var(--mute);font-size:14px}
+.bad{color:#ff8a73}.good{color:#7fe3e6}
+/* heatmap */
+.hm{display:grid;gap:3px;margin-top:8px}
+.hm .lb{font-size:14px;color:var(--mute);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}
+.hm .dh{font-size:13px;color:var(--mute);text-align:center}
+.hm .c{aspect-ratio:1/1.1;border-radius:5px;display:grid;place-items:center;font:700 13px var(--hd);color:#0b1433;border:0;padding:0;cursor:pointer;min-height:24px}
+.hm .c.na{background:transparent;border:1px dashed var(--line);color:var(--mute);cursor:default}
+@media(max-width:640px){.hm .c span,.hm .dh.x{visibility:hidden}}
+.legend{display:flex;margin-top:14px;border-radius:6px;overflow:hidden;font-size:13px;font-weight:700;color:#0b1433}
+.legend span{flex:1;padding:4px 8px;text-align:center}
+#cellinfo{min-height:24px;margin-top:10px;color:var(--mute);font-size:15px}
+/* problems */
+ol.pb{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+ol.pb li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:12px;align-items:start}
+ol.pb li::before{content:"";width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--c3)}
+ol.pb li.h::before{background:var(--c4)}
+ol.pb li.l::before{background:var(--c2)}
+/* bars */
+.bars{display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:minmax(90px,30%) minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:22px;background:var(--panel2);border-radius:5px;position:relative;overflow:hidden}
+.bar .t i{position:absolute;inset:0 auto 0 0;border-radius:5px}
+.bar .t u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.bar .n{text-align:right;font-weight:700;font-family:var(--hd)}
+.bar .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* tables */
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel2)}
+tr.late td:first-child{box-shadow:inset 4px 0 var(--c4)}
+tr.done{opacity:.6}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:700;color:#0b1433;background:var(--c2)}
+.pill.y{background:var(--c3)}.pill.r{background:var(--c4);color:#fff}.pill.b{background:var(--c1);color:#fff}
+.empty{color:var(--mute);padding:10px 0}
+/* controls */
+button,.btn{font:700 15px "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
+button.pri{background:var(--c3);color:#0b1433;border-color:var(--c3)}
+button.danger{background:transparent;border-color:var(--c4);color:#ff8a73}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row.sp{justify-content:space-between}
+input,select,textarea{font:16px "Red Hat Text",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:110px;resize:vertical}
+label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:#050a1dcc}
+dialog form{display:grid;gap:14px}
+/* matrix */
+.mx{border-collapse:separate;border-spacing:3px}
+.mx th{border:0;font-size:13px;padding:4px;text-align:center;white-space:nowrap}
+.mx th.pn{text-align:left}
+.mx td{border:0;padding:0}
+.mx button{width:100%;min-width:44px;padding:0;border:0;border-radius:7px;font-family:var(--hd);font-size:16px;color:#0b1433}
+.lv0{background:#27315f!important;color:var(--mute)!important}.lv1{background:#e8452c!important;color:#fff!important}.lv2{background:#f7e463!important}.lv3{background:#4fc1c6!important}.lv4{background:#3b4fd8!important;color:#fff!important}
+/* chat */
+.chat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,280px);gap:20px}
+@media(max-width:820px){.chat{grid-template-columns:minmax(0,1fr)}}
+#msgs{display:grid;gap:12px;min-height:260px;align-content:start}
+.msg{padding:12px 14px;border-radius:12px;white-space:pre-wrap;max-width:100%}
+.msg.u{background:var(--panel2);justify-self:end;max-width:85%}
+.msg.a{background:var(--bg);border:1px solid var(--line)}
+.presets{display:grid;gap:8px}
+.presets button{text-align:left;font-weight:500}
+.safe{font:800 clamp(64px,10vw,120px)/1 var(--hd);color:var(--c2)}
+.empty-state{text-align:center;padding:48px 18px;display:grid;gap:14px;justify-items:center}
+.empty-state .ill{display:grid;grid-template-columns:repeat(8,22px);gap:4px}
+.empty-state .ill i{height:24px;border-radius:5px}
+@media(prefers-reduced-motion:no-preference){.hm .c{transition:transform .12s}.hm .c:hover{transform:scale(1.08)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr.late td:first-child{box-shadow:none}.stack tr.late{box-shadow:inset 4px 0 var(--c4);padding-left:8px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>Copilote d'atelier</h1>
+      <div class="sub" id="sub">Pilotage quotidien : production, qualité, maintenance, sécurité, équipe</div>
+    </div>
+    <div id="status" class="warn">Connexion aux données…</div>
+  </div>
+</header>
+<nav aria-label="Modules"><div class="wrap" id="tabs">
+  <a href="#brief">Brief du jour</a>
+  <a href="#production">Production</a>
+  <a href="#actions">Plan d'actions</a>
+  <a href="#qualite">Qualité</a>
+  <a href="#maintenance">Maintenance</a>
+  <a href="#securite">Sécurité</a>
+  <a href="#equipe">Équipe</a>
+  <a href="#copilote">Assistant IA</a>
+  <a href="#reglages">Réglages</a>
+</div></nav>
+<main class="wrap" id="view"><p class="note">Chargement…</p></main>
+
+<dialog id="dlg">
+  <form id="dlgForm" method="dialog">
+    <h2 id="dlgTitle">Saisie</h2>
+    <div id="dlgBody" class="fgrid"></div>
+    <div class="row sp">
+      <button type="button" class="danger" id="dlgDel">Supprimer</button>
+      <div class="row">
+        <button type="button" id="dlgCancel">Annuler</button>
+        <button type="submit" class="pri">Enregistrer</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<dialog id="cfm">
+  <form method="dialog">
+    <h2 id="cfmTitle">Confirmer</h2>
+    <p id="cfmText"></p>
+    <div class="row" style="justify-content:flex-end">
+      <button value="no">Annuler</button>
+      <button value="yes" class="pri" id="cfmOk">Confirmer</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=String(s||'').split('-').map(Number);return new Date(y||1970,(m||1)-1,d||1)};
+const today=()=>fmt(new Date());
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return fmt(d)};
+const diffD=(a,b)=>Math.round((parse(a)-parse(b))/864e5);
+const frDate=s=>s?parse(s).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'';
+const frDay=s=>parse(s).toLocaleDateString('fr-FR',{weekday:'short'}).slice(0,2);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const P=x=>x==null||!isFinite(x)?'–':Math.round(x*100)+' %';
+const num=x=>Math.round(+x||0).toLocaleString('fr-FR');
+
+const KEYS=['prod','actions','defects','breakdowns','safety'];
+const DOMAINS=['Sécurité','Qualité','Production','Maintenance','Équipe','5S / Amélioration'];
+const STATUS=['À faire','En cours','Fait'];
+const SAFETY=['Presque-accident','Situation dangereuse','Accident sans arrêt','Accident avec arrêt'];
+const LEVELS=['Non formé','En formation','Autonome sous contrôle','Autonome','Formateur'];
+const DEF_CFG={site:'Mon atelier',target:75,lastAccident:'',lines:[],people:[],posts:[],skills:{}};
+const SCH={
+  prod:{title:'production',empty:'Aucune production saisie.',fields:[['date','Date','date'],['line','Ligne','line'],['open',"Temps d'ouverture (min)",'number'],['down','Arrêts (min)','number'],['produced','Pièces produites','number'],['good','Pièces bonnes','number']]},
+  actions:{title:'action',empty:'Aucune action. Ajoutez la première.',fields:[['what','Action','text'],['who','Responsable','text'],['due','Échéance','date'],['domain','Domaine','select',DOMAINS],['status','Statut','select',STATUS]]},
+  defects:{title:'défaut',empty:'Aucun défaut déclaré.',fields:[['date','Date','date'],['line','Ligne','line'],['type','Défaut','text'],['qty','Quantité','number'],['comment','Commentaire','text']]},
+  breakdowns:{title:'panne',empty:'Aucune panne déclarée.',fields:[['date','Date','date'],['line','Ligne','line'],['machine','Machine','text'],['dur','Durée (min)','number'],['cause','Cause','text'],['status','Statut','select',['Ouverte','Réparée']]]},
+  safety:{title:'événement sécurité',empty:'Aucun événement déclaré.',fields:[['date','Date','date'],['kind','Type','select',SAFETY],['where','Lieu','text'],['desc','Description','text'],['action','Action immédiate','text']]}
+};
+
+let S={cfg:{...DEF_CFG},prod:[],actions:[],defects:[],breakdowns:[],safety:[]};
+let db=null,mode='wait',tab='brief',chat=[],busy=false,pending=false,dlgState=null,actFilter={q:'',st:'open'};
+
+/* ---------- calculs ---------- */
+const L=id=>S.cfg.lines.find(l=>l.id===id);
+const lineName=id=>L(id)?.name||id||'';
+const inR=(rows,from,to)=>rows.filter(r=>r.date>=from&&r.date<=to);
+function oee(rows){
+  let open=0,down=0,pr=0,good=0,theo=0;
+  for(const r of rows){const o=+r.open||0,d=+r.down||0;open+=o;down+=d;pr+=+r.produced||0;good+=+r.good||0;theo+=Math.max(0,o-d)/60*(+L(r.line)?.rate||0)}
+  if(!open)return null;
+  const A=(open-down)/open,Pf=theo?Math.min(1,pr/theo):0,Q=pr?good/pr:0;
+  return{A,P:Pf,Q,T:A*Pf*Q,scrap:pr?1-Q:0,pr,good};
+}
+const lastDay=()=>S.prod.map(r=>r.date).filter(d=>d<=today()).sort().pop()||today();
+const target=()=>(+S.cfg.target||75)/100;
+function color(t){if(t==null)return'';const g=t/target();return g>=1.07?'var(--c1)':g>=1?'var(--c2)':g>=.87?'var(--c3)':'var(--c4)'}
+function pareto(rows,key,val){const m={};rows.forEach(r=>{const k=(r[key]||'Non précisé').trim();m[k]=(m[k]||0)+(val?(+r[val]||0):1)});return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function daysSafe(){
+  const acc=S.safety.filter(s=>s.kind==='Accident avec arrêt').map(s=>s.date);
+  if(S.cfg.lastAccident)acc.push(S.cfg.lastAccident);
+  const last=acc.sort().pop();return last?Math.max(0,diffD(today(),last)):null;
+}
+const overdue=()=>S.actions.filter(a=>a.status!=='Fait'&&a.due&&a.due<today());
+function coverage(){return S.cfg.posts.map(p=>({p,who:S.cfg.people.filter(n=>(S.cfg.skills[n+'|'+p]||0)>=3)}))}
+const worstFactor=o=>[['disponibilité (arrêts)',o.A],['performance (cadence)',o.P],['qualité (rebuts)',o.Q]].sort((a,b)=>a[1]-b[1])[0][0];
+
+function problems(){
+  const out=[],ld=lastDay(),t=today(),w=addD(t,-7);
+  S.cfg.lines.forEach(l=>{const o=oee(S.prod.filter(r=>r.line===l.id&&r.date===ld));if(o&&o.T<target())out.push({s:o.T<target()*.87?3:2,t:`${l.name} : TRS ${P(o.T)} le ${frDate(ld)} (objectif ${S.cfg.target} %). Perte principale : ${worstFactor(o)}.`})});
+  const d=pareto(inR(S.defects,w,t),'type','qty')[0];if(d)out.push({s:2,t:`Défaut n°1 sur 7 jours : ${d[0]} (${num(d[1])} pièces).`});
+  const m=pareto(inR(S.breakdowns,w,t),'machine','dur')[0];if(m)out.push({s:m[1]>=180?3:2,t:`Machine la plus arrêtée sur 7 jours : ${m[0]} (${(m[1]/60).toFixed(1).replace('.',',')} h).`});
+  const op=S.breakdowns.filter(b=>b.status==='Ouverte');if(op.length)out.push({s:3,t:`${op.length} panne(s) encore ouverte(s) : ${op.map(b=>b.machine).join(', ')}.`});
+  const od=overdue();if(od.length)out.push({s:2,t:`${od.length} action(s) en retard, dont « ${od.sort((a,b)=>a.due<b.due?-1:1)[0].what} ».`});
+  coverage().filter(c=>c.who.length<2).forEach(c=>out.push({s:c.who.length?1:3,t:`Poste ${c.p} : ${c.who.length?'un seul titulaire autonome ('+c.who[0]+')':'aucun titulaire autonome'}.`}));
+  const sf=inR(S.safety,w,t);if(sf.length)out.push({s:sf.some(x=>x.kind.startsWith('Accident'))?3:1,t:`${sf.length} événement(s) sécurité sur 7 jours, dernier : ${sf.sort((a,b)=>a.date<b.date?1:-1)[0].kind.toLowerCase()} (${sf[0].where||'lieu non précisé'}).`});
+  return out.sort((a,b)=>b.s-a.s);
+}
+
+/* ---------- rendu ---------- */
+const cellTxt=(f,v)=>f[2]==='date'?esc(frDate(v)):f[2]==='line'?esc(lineName(v)):f[0]==='status'?`<span class="pill ${v==='Fait'||v==='Réparée'?'':v==='En cours'?'b':v==='Ouverte'?'r':'y'}">${esc(v)}</span>`:f[0]==='kind'?`<span class="pill ${String(v).startsWith('Accident')?'r':'y'}">${esc(v)}</span>`:esc(f[2]==='number'?num(v):v);
+function table(key,rows,cls){
+  if(!rows.length)return`<p class="empty">${SCH[key].empty}</p>`;
+  const f=SCH[key].fields;
+  return`<div class="scroll"><table class="stack" id="tbl-${key}"><thead><tr>${f.map(x=>`<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr tabindex="0" data-k="${key}" data-id="${esc(r.id)}" class="${cls?cls(r):''}">${f.map(x=>`<td>${cellTxt(x,r[x[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const byDate=a=>[...a].sort((x,y)=>(y.date||'').localeCompare(x.date||''));
+function bars(list,fmtN,col,max,mark){
+  if(!list.length)return'<p class="empty">Pas encore de données.</p>';
+  const mx=max||Math.max(...list.map(x=>x[1]))||1;
+  return`<div class="bars">${list.map(([k,v,c])=>`<div class="bar"><span class="lb" title="${esc(k)}">${esc(k)}</span><span class="t"><i style="width:${Math.min(100,v/mx*100)}%;background:${c||col}"></i>${mark!=null?`<u style="left:${mark/mx*100}%"></u>`:''}</span><span class="n">${esc(fmtN(v))}</span></div>`).join('')}</div>`;
+}
+function paretoBars(list,unit){
+  const tot=list.reduce((s,x)=>s+x[1],0);let cum=0;
+  return bars(list.slice(0,8).map(([k,v],i)=>{cum+=v;return[k,v,cum/tot<=.8||i===0?'var(--c4)':'var(--c3)']}),v=>num(v)+unit)+(list.length?`<p class="note" style="margin-top:10px">En rouge : les causes qui font environ 80 % du total (${num(tot)}${unit}).</p>`:'');
+}
+const kpi=(lab,val,foot,cls='')=>`<div class="kpi"><small>${lab}</small><b class="${cls}">${val}</b><small>${foot}</small></div>`;
+const addBtn=(key,lab)=>`<button class="pri" data-add="${key}">${lab}</button>`;
+
+function vEmpty(){
+  const cols=['var(--c1)','var(--c2)','var(--c3)','var(--c4)'];
+  return`<section class="card empty-state"><div class="ill" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="background:${cols[(i*7+i%3)%4]};opacity:${.35+(i%5)/8}"></i>`).join('')}</div>
+  <h2>Votre atelier n'est pas encore configuré</h2>
+  <p class="note" style="max-width:60ch">Déclarez vos lignes, leurs cadences et votre équipe, puis saisissez la production chaque jour. Pour découvrir l'outil, chargez un atelier d'exemple (5 lignes, 13 jours de données) que vous pourrez effacer ensuite.</p>
+  <div class="row" style="justify-content:center"><button class="pri" id="seed">Charger l'atelier d'exemple</button><a class="btn" href="#reglages" style="display:inline-grid;place-items:center;text-decoration:none">Configurer mon atelier</a></div></section>`;
+}
+
+function vBrief(){
+  const t=today(),ld=lastDay(),days=Array.from({length:14},(_,i)=>addD(t,i-13));
+  const o=oee(S.prod.filter(r=>r.date===ld)),o7=oee(inR(S.prod,addD(ld,-7),addD(ld,-1)));
+  const sc7=oee(inR(S.prod,addD(t,-7),t));const bd7=inR(S.breakdowns,addD(t,-7),t).reduce((s,b)=>s+(+b.dur||0),0);
+  const ds=daysSafe(),od=overdue().length;
+  const delta=o&&o7?Math.round((o.T-o7.T)*100):null;
+  const hm=`<div class="hm" style="grid-template-columns:minmax(70px,130px) repeat(14,minmax(0,1fr))"><span></span>${days.map((d,i)=>`<span class="dh${i%2?' x':''}">${frDay(d)}<br>${parse(d).getDate()}</span>`).join('')}
+  ${S.cfg.lines.map(l=>`<span class="lb" title="${esc(l.name)}">${esc(l.name)}</span>${days.map(d=>{const x=oee(S.prod.filter(r=>r.line===l.id&&r.date===d));return x?`<button class="c" style="background:${color(x.T)}" data-cell="${esc(l.id)}|${d}" aria-label="${esc(l.name)} ${frDate(d)} TRS ${P(x.T)}"><span>${Math.round(x.T*100)}</span></button>`:`<span class="c na" title="Pas de saisie"></span>`}).join('')}`).join('')}</div>`;
+  const tg=+S.cfg.target||75;
+  const pb=problems().slice(0,6);
+  return`<section class="v">
+  <div class="hero">
+    <div class="card">
+      <div class="row sp"><h2 style="margin:0">TRS par ligne, 14 derniers jours</h2>${addBtn('prod','Saisir la production')}</div>
+      ${hm}
+      <div class="legend"><span style="background:var(--c4)">&lt; ${Math.round(tg*.87)} %</span><span style="background:var(--c3)">${Math.round(tg*.87)}–${tg} %</span><span style="background:var(--c2)">${tg}–${Math.round(tg*1.07)} %</span><span style="background:var(--c1);color:#fff">&gt; ${Math.round(tg*1.07)} %</span></div>
+      <div id="cellinfo">Touchez une case pour voir le détail disponibilité × performance × qualité.</div>
+    </div>
+    <div class="kpis" style="align-content:start">
+      ${kpi('TRS atelier · '+frDate(ld),P(o?.T),delta==null?'objectif '+tg+' %':`${delta>=0?'+':''}${delta} pts vs 7 jours précédents`,o&&o.T<target()?'bad':'good')}
+      ${kpi('Rebuts · 7 jours',P(sc7?.scrap),num(sc7?(sc7.pr-sc7.good):0)+' pièces')}
+      ${kpi('Arrêts pannes · 7 jours',(bd7/60).toFixed(1).replace('.',',')+' h',inR(S.breakdowns,addD(t,-7),t).length+' panne(s)')}
+      ${kpi('Jours sans accident',ds==null?'–':ds,'avec arrêt',ds!=null&&ds<30?'bad':'good')}
+      ${kpi('Actions en retard',od,S.actions.filter(a=>a.status!=='Fait').length+' ouvertes',od?'bad':'good')}
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>Points à traiter en priorité</h3>${pb.length?`<ol class="pb">${pb.map(p=>`<li class="${p.s>=3?'h':p.s<=1?'l':''}">${esc(p.t)}</li>`).join('')}</ol>`:'<p class="empty">Rien d\'anormal détecté.</p>'}</div>
+    <div class="card"><h3>Préparer la réunion du matin</h3><p class="note">L'assistant rédige le support de votre point de 5 minutes à partir de ces données : résultats, top 3 des problèmes, décisions à prendre, sécurité.</p><div class="row"><button class="pri" data-ask="brief">Rédiger le brief du matin</button><button data-ask="hebdo">Rapport hebdo</button></div></div>
+  </div></section>`;
+}
+
+function vProd(){
+  const ld=lastDay(),tg=+S.cfg.target||75;
+  const per=S.cfg.lines.map(l=>{const o=oee(inR(S.prod,addD(ld,-6),ld).filter(r=>r.line===l.id));return{l,o}});
+  return`<section class="v"><div class="grid2">
+  <div class="card"><h3>TRS moyen sur 7 jours, par ligne</h3>${bars(per.filter(x=>x.o).map(x=>[x.l.name,x.o.T*100,color(x.o.T)]),v=>Math.round(v)+' %','var(--c2)',100,tg)}<p class="note" style="margin-top:10px">Trait blanc : objectif ${tg} %.</p></div>
+  <div class="card"><h3>Où se perd le TRS (7 jours)</h3><div class="scroll"><table><thead><tr><th>Ligne</th><th>Dispo.</th><th>Perf.</th><th>Qualité</th></tr></thead><tbody>${per.filter(x=>x.o).map(({l,o})=>`<tr><td>${esc(l.name)}</td>${[o.A,o.P,o.Q].map(v=>`<td class="${v<.9?'bad':''}">${P(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note" style="margin-top:10px">TRS = disponibilité × performance × qualité. En rouge : sous 90 %.</p></div>
+  </div>
+  <div class="card"><div class="row sp" style="margin-bottom:10px"><h3 style="margin:0">Saisies de production</h3>${addBtn('prod','Saisir la production')}</div>${table('prod',byDate(S.prod).slice(0,60))}</div></section>`;
+}
+
+function vActions(){
+  const q=actFilter.q.toLowerCase();
+  const rows=[...S.actions].filter(a=>(actFilter.st==='all'||(actFilter.st==='open'?a.status!=='Fait':actFilter.st==='late'?(a.status!=='Fait'&&a.due&&a.due<today()):a.status===actFilter.st))&&(!q||[a.what,a.who,a.domain].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.status==='Fait')-(b.status==='Fait')||(a.due||'9').localeCompare(b.due||'9'));
+  const byDom=DOMAINS.map(d=>[d,S.actions.filter(a=>a.domain===d&&a.status!=='Fait').length]).filter(x=>x[1]);
+  return`<section class="v"><div class="grid2">
+   <div class="card"><h3>Actions ouvertes par domaine</h3>${bars(byDom,v=>v,'var(--c2)')}</div>
+   <div class="kpis">${kpi('Ouvertes',S.actions.filter(a=>a.status!=='Fait').length,'à faire ou en cours')}${kpi('En retard',overdue().length,'échéance dépassée',overdue().length?'bad':'good')}${kpi('Soldées',S.actions.filter(a=>a.status==='Fait').length,'depuis le début')}</div></div>
+  <div class="card"><div class="row sp" style="margin-bottom:12px"><h3 style="margin:0">Plan d'actions</h3><div class="row"><button id="copyAct">Copier pour Excel</button>${addBtn('actions','Nouvelle action')}</div></div>
+  <div class="fgrid" style="margin-bottom:12px"><label for="aq">Rechercher<input id="aq" type="search" value="${esc(actFilter.q)}" placeholder="Action, responsable, domaine"></label><label for="ast">Afficher<select id="ast">${[['open','Ouvertes'],['late','En retard'],['all','Toutes'],['Fait','Soldées']].map(([v,t])=>`<option value="${v}"${actFilter.st===v?' selected':''}>${t}</option>`).join('')}</select></label></div>
+  ${table('actions',rows,r=>r.status==='Fait'?'done':(r.due&&r.due<today()?'late':''))}<p class="note" style="margin-top:10px">Liseré rouge : échéance dépassée. Touchez une ligne pour la modifier ou la solder.</p></div></section>`;
+}
+
+function vQual(){
+  const t=today(),r30=inR(S.defects,addD(t,-30),t);
+  const byLine=pareto(r30.map(r=>({...r,ln:lineName(r.line)})),'ln','qty');
+  return`<section class="v"><div class="grid2">
+  <div class="card"><h3>Pareto des défauts · 30 jours</h3>${paretoBars(pareto(r30,'type','qty'),' pcs')}</div>
+  <div class="card"><h3>Défauts par ligne · 30 jours</h3>${bars(byLine,v=>num(v)+' pcs','var(--c3)')}<div class="row" style="margin-top:16px"><button data-ask="8d">Lancer un 8D sur le défaut n°1</button></div></div></div>
+  <div class="card"><div class="row sp" style="margin-bottom:10px"><h3 style="margin:0">Défauts déclarés</h3>${addBtn('defects','Déclarer un défaut')}</div>${table('defects',byDate(S.defects))}</div></section>`;
+}
+
+function vMaint(){
+  const t=today(),r30=inR(S.breakdowns,addD(t,-30),t),tot=r30.reduce((s,b)=>s+(+b.dur||0),0);
+  return`<section class="v"><div class="kpis">${kpi('Arrêts pannes · 30 jours',(tot/60).toFixed(1).replace('.',',')+' h',r30.length+' panne(s)')}${kpi('Temps moyen de réparation',r30.length?Math.round(tot/r30.length)+' min':'–','MTTR, 30 jours')}${kpi('Pannes ouvertes',S.breakdowns.filter(b=>b.status==='Ouverte').length,'à suivre',S.breakdowns.some(b=>b.status==='Ouverte')?'bad':'good')}</div>
+  <div class="grid2"><div class="card"><h3>Machines les plus arrêtées · 30 jours</h3>${paretoBars(pareto(r30,'machine','dur'),' min')}</div>
+  <div class="card"><h3>Pannes répétitives</h3>${bars(pareto(r30,'machine').filter(x=>x[1]>=2),v=>v+' fois','var(--c3)')}<p class="note" style="margin-top:10px">Une machine qui tombe 2 fois ou plus en 30 jours mérite une analyse de cause et un préventif.</p></div></div>
+  <div class="card"><div class="row sp" style="margin-bottom:10px"><h3 style="margin:0">Journal des pannes</h3>${addBtn('breakdowns','Déclarer une panne')}</div>${table('breakdowns',byDate(S.breakdowns),r=>r.status==='Ouverte'?'late':'')}</div></section>`;
+}
+
+function vSafe(){
+  const ds=daysSafe();
+  return`<section class="v"><div class="grid2">
+  <div class="card"><h3>Jours sans accident avec arrêt</h3><div class="safe">${ds==null?'–':ds}</div><p class="note">${ds==null?'Renseignez la date du dernier accident avec arrêt dans Réglages.':'Compteur calculé depuis le dernier accident avec arrêt.'}</p><div class="row"><button data-ask="causerie">Préparer une causerie sécurité</button></div></div>
+  <div class="card"><h3>Pyramide des événements (tout l'historique)</h3>${bars([...SAFETY].reverse().map(k=>[k,S.safety.filter(s=>s.kind===k).length,k.startsWith('Accident')?'var(--c4)':'var(--c3)']),v=>v,'var(--c3)')}<p class="note" style="margin-top:10px">Plus on remonte de presque-accidents, moins on a d'accidents : encouragez les déclarations.</p></div></div>
+  <div class="card"><div class="row sp" style="margin-bottom:10px"><h3 style="margin:0">Événements sécurité</h3>${addBtn('safety','Déclarer un événement')}</div>${table('safety',byDate(S.safety))}</div></section>`;
+}
+
+function vTeam(){
+  const{people,posts,skills}=S.cfg;
+  if(!people.length||!posts.length)return`<section class="card"><h2>Matrice de polyvalence</h2><p class="note">Ajoutez vos opérateurs et vos postes dans <a href="#reglages" style="color:var(--c3)">Réglages</a>.</p></section>`;
+  const cov=coverage();
+  return`<section class="v"><div class="card"><h2>Matrice de polyvalence</h2><p class="note">Touchez une case pour changer le niveau : ${LEVELS.map((l,i)=>`<span class="pill lv${i}">${i}</span> ${l}`).join(' · ')}</p>
+  <div class="scroll"><table class="mx"><thead><tr><th class="pn">Opérateur</th>${posts.map(p=>`<th>${esc(p)}</th>`).join('')}</tr></thead><tbody>
+  ${people.map(n=>`<tr><th class="pn">${esc(n)}</th>${posts.map(p=>{const v=skills[n+'|'+p]||0;return`<td><button class="lv${v}" data-sk="${esc(n+'|'+p)}" aria-label="${esc(n)}, ${esc(p)} : ${LEVELS[v]}">${v}</button></td>`}).join('')}</tr>`).join('')}
+  <tr><th class="pn">Autonomes</th>${cov.map(c=>`<td style="text-align:center;font-weight:700" class="${c.who.length<2?'bad':'good'}">${c.who.length}</td>`).join('')}</tr></tbody></table></div>
+  <p class="note" style="margin-top:10px">Règle conseillée : au moins 2 personnes autonomes (niveau 3 ou 4) par poste. En rouge : postes à risque.</p>
+  <div class="row"><button data-ask="poly">Proposer un plan de formation</button></div></div></section>`;
+}
+
+const PRESETS={
+  brief:['Brief du matin',"Prépare le support de ma réunion du matin (5 minutes, à lire debout devant l'équipe) : résultats de la dernière journée, top 3 des problèmes, décisions ou actions à lancer (qui, quoi, quand), point sécurité. Format très court."],
+  hebdo:['Rapport hebdo',"Rédige le rapport hebdomadaire pour mes responsables de production : synthèse en 3 lignes, KPI vs objectif, faits marquants, actions en retard, décisions dont j'ai besoin de leur part."],
+  '8d':['8D défaut n°1',"Lance une démarche 8D sur le défaut le plus fréquent des 30 derniers jours : remplis D1 à D4 avec les données disponibles, propose des hypothèses de causes (5M / Ishikawa et 5 Pourquoi) à vérifier sur le terrain, et des actions de confinement."],
+  causerie:['Causerie sécurité',"Prépare une causerie sécurité de 5 minutes à partir des derniers événements sécurité : message clé, rappel des bons gestes, 3 questions à poser à l'équipe."],
+  relance:['Relance des actions',"Rédige un message de relance court et respectueux pour chaque responsable qui a des actions en retard, à envoyer par Teams ou par mail."],
+  poly:['Plan de formation',"Analyse la matrice de polyvalence : postes à risque, qui former en priorité sur quel poste, et propose un plan de formation sur 3 mois."],
+  maint:['Analyse pannes',"Analyse les pannes des 30 derniers jours : machines critiques, pannes répétitives, hypothèses de causes et propositions de maintenance préventive à discuter avec la maintenance."]
+};
+function vChat(){
+  return`<section class="chat"><div class="card"><h2>Assistant IA de l'atelier</h2><p class="note">Il lit les données de cet outil (production, qualité, pannes, sécurité, actions, polyvalence) et rédige pour vous. Vérifiez toujours avant de diffuser.</p>
+  <div id="msgs" aria-live="polite">${chat.length?'':'<p class="empty">Choisissez un modèle à droite ou posez votre question.</p>'}</div>
+  <form id="chatForm" class="row" style="margin-top:14px;align-items:flex-end"><label for="q" style="flex:1 1 240px">Votre demande<textarea id="q" rows="2" placeholder="Ex. : pourquoi la ligne Soudure décroche cette semaine ?" style="min-height:64px"></textarea></label><button class="pri" id="send">Envoyer</button></form>
+  <div class="row" style="margin-top:10px"><button id="copyLast" type="button">Copier la dernière réponse</button><button id="clearChat" type="button">Nouvelle conversation</button></div></div>
+  <div class="card presets"><h3>Modèles prêts à l'emploi</h3>${Object.entries(PRESETS).map(([k,[l]])=>`<button data-ask="${k}">${l}</button>`).join('')}</div></section>`;
+}
+
+function vSet(){
+  const c=S.cfg;
+  return`<section class="v"><form class="card" id="setForm"><h2>Réglages de l'atelier</h2>
+  <div class="fgrid"><label for="s_site">Nom de l'atelier<input id="s_site" value="${esc(c.site)}"></label><label for="s_target">Objectif TRS (%)<input id="s_target" type="number" min="1" max="100" value="${esc(c.target)}"></label><label for="s_acc">Dernier accident avec arrêt<input id="s_acc" type="date" value="${esc(c.lastAccident)}"></label></div>
+  <h3 style="margin-top:22px">Lignes et cadences théoriques</h3><div id="lnList" style="display:grid;gap:10px">${(c.lines.length?c.lines:[{id:'',name:'',rate:''}]).map(lineRow).join('')}</div>
+  <div class="row" style="margin-top:10px"><button type="button" id="addLine">Ajouter une ligne</button></div>
+  <div class="fgrid" style="margin-top:22px"><label for="s_people">Opérateurs (un par ligne)<textarea id="s_people">${esc(c.people.join('\n'))}</textarea></label><label for="s_posts">Postes (un par ligne)<textarea id="s_posts">${esc(c.posts.join('\n'))}</textarea></label></div>
+  <div class="row" style="margin-top:18px"><button class="pri">Enregistrer les réglages</button></div></form>
+  <div class="card"><h3>Données</h3><p class="note">${mode==='db'?"Les données sont enregistrées avec cette page : toutes les personnes avec qui vous la partagez voient les mêmes chiffres.":"Mode local : les données restent dans ce navigateur."}</p><div class="row"><button id="seed2">Charger l'atelier d'exemple</button><button class="danger" id="wipe">Tout effacer</button></div></div></section>`;
+}
+function lineRow(l,i){return`<div class="fgrid ln" data-id="${esc(l.id)}"><label>Nom de la ligne<input class="ln_n" value="${esc(l.name)}" placeholder="Ex. : Emboutissage"></label><label>Cadence (pièces/heure)<input class="ln_r" type="number" min="0" value="${esc(l.rate)}"></label></div>`}
+
+const VIEWS={brief:vBrief,production:vProd,actions:vActions,qualite:vQual,maintenance:vMaint,securite:vSafe,equipe:vTeam,copilote:vChat,reglages:vSet};
+function render(force){
+  const v=$('#view'),a=document.activeElement;
+  if(!force&&v.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pending=true;return}
+  pending=false;
+  document.querySelectorAll('#tabs a').forEach(x=>x.toggleAttribute('aria-current',x.hash==='#'+tab));
+  $('#sub').textContent=`${S.cfg.site||'Mon atelier'} · ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}`;
+  if(mode==='wait'){v.innerHTML='<p class="note">Connexion aux données de l\'atelier…</p>';return}
+  const empty=!S.cfg.lines.length&&!S.prod.length;
+  v.innerHTML=empty&&!['reglages','copilote'].includes(tab)?vEmpty():VIEWS[tab]();
+  if(tab==='copilote')drawChat();
+}
+$('#view').addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!$('#view').contains(document.activeElement))render()},50));
+
+/* ---------- stockage ---------- */
+function status(t,warn){const s=$('#status');s.textContent=t;s.classList.toggle('warn',!!warn)}
+function saveLocal(){try{localStorage.setItem('copilote-atelier',JSON.stringify(S))}catch(e){}}
+function loadLocal(){try{const x=JSON.parse(localStorage.getItem('copilote-atelier')||'null');if(x){S={...S,...x,cfg:{...DEF_CFG,...x.cfg}}}}catch(e){}}
+async function put(key,row){
+  const arr=S[key],i=arr.findIndex(x=>x.id===row.id);if(i>=0)arr[i]=row;else arr.push(row);render(true);
+  if(mode==='db'){try{await db.doc(`${key}/${row.id}`).set(row);status('Enregistré')}catch(e){status("Échec de l'enregistrement : "+(e.message||e.code||'erreur'),1)}}else saveLocal();
+}
+async function del(key,id){
+  S[key]=S[key].filter(x=>x.id!==id);render(true);
+  if(mode==='db'){try{await db.doc(`${key}/${id}`).delete();status('Supprimé')}catch(e){status('Échec de la suppression',1)}}else saveLocal();
+}
+async function putCfg(cfg){
+  S.cfg=cfg;render(true);
+  if(mode==='db'){try{await db.doc('config/main').set(cfg);status('Réglages enregistrés')}catch(e){status("Échec de l'enregistrement des réglages",1)}}else saveLocal();
+}
+async function bulk(ops){for(let i=0;i<ops.length;i+=15)await Promise.all(ops.slice(i,i+15).map(f=>f()))}
+function connect(){
+  const local=why=>{if(mode!=='wait')return;mode='local';loadLocal();status(why,1);render()};
+  if(!window.claude?.use){local('Mode local : données gardées dans ce navigateur');return}
+  const timer=setTimeout(()=>local('Données partagées indisponibles : mode local'),10000);
+  claude.use('db').then(d=>{
+    if(!d){clearTimeout(timer);local('Mode local : connectez-vous pour partager les données');return}
+    if(mode!=='wait')return;
+    db=d;let got=0;const need=KEYS.length+1;
+    const ok=()=>{if(++got===need){clearTimeout(timer);mode='db';status('Données synchronisées');render()}else if(mode==='db')render()};
+    KEYS.forEach(k=>{let first=true;db.collection(k).onSnapshot(s=>{S[k]=s.docs.map(x=>({...x.data()}));if(first){first=false;ok()}else render()},e=>{clearTimeout(timer);local('Lecture impossible : mode local')})});
+    let fc=true;db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?{...DEF_CFG,...s.data()}:{...DEF_CFG};if(fc){fc=false;ok()}else render()},e=>{clearTimeout(timer);local('Lecture impossible : mode local')});
+  }).catch(()=>{clearTimeout(timer);local('Mode local')});
+}
+
+/* ---------- exemple ---------- */
+function sample(){
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];const t=today();
+  const lines=[{id:'L1',name:'Emboutissage',rate:600},{id:'L2',name:'Soudure',rate:240},{id:'L3',name:'Assemblage',rate:180},{id:'L4',name:'Peinture',rate:300},{id:'L5',name:'Conditionnement',rate:900}];
+  const people=['Karim B.','Sophie L.','Mamadou D.','Julie R.','Thomas M.','Inès K.','Lucas P.','Fatou S.'];
+  const posts=['Presse','Soudure','Assemblage','Peinture','Conditionnement','Cariste','Contrôle'];
+  const skills={};people.forEach((n,i)=>posts.forEach((p,j)=>{let v=Math.floor(rnd()*5);if(p==='Peinture')v=i===3?4:Math.min(v,2);if(p==='Soudure'&&i<3)v=Math.max(v,3);skills[n+'|'+p]=v}));
+  const prod=[];for(let d=13;d>=1;d--){const date=addD(t,-d);if(parse(date).getDay()===0)continue;lines.forEach(l=>{const open=450;let down=20+Math.round(rnd()*55);if(l.id==='L2'&&d<=4)down+=70+Math.round(rnd()*40);const perf=.82+rnd()*.13,q=l.id==='L4'?.93+rnd()*.04:.965+rnd()*.03;const produced=Math.round((open-down)/60*l.rate*perf);prod.push({id:'p'+d+l.id,date,line:l.id,open,down,produced,good:Math.round(produced*q)})})}
+  const dtypes=[['Défaut peinture','L4',.3],['Cote hors tolérance','L1',.22],['Soudure manquante','L2',.18],['Rayure','L3',.12],['Bavure','L1',.1],['Étiquette absente','L5',.08]];
+  const defects=Array.from({length:24},(_,i)=>{let r=rnd(),k=dtypes[0];for(const x of dtypes){if((r-=x[2])<0){k=x;break}}return{id:'d'+i,date:addD(t,-1-Math.floor(rnd()*20)),line:k[1],type:k[0],qty:5+Math.floor(rnd()*40),comment:pick(['Détecté au contrôle final','Retour client interne','Autocontrôle opérateur',''])}});
+  const mach=[['Robot soudure R2','L2'],['Presse P3','L1'],['Cabine peinture C1','L4'],['Visseuse V1','L3'],['Banderoleuse B1','L5'],['Convoyeur T4','L3']];
+  const causes=['Capteur défaillant','Usure outillage','Bourrage','Défaut électrique','Fuite pneumatique','Programme à recharger'];
+  const breakdowns=Array.from({length:12},(_,i)=>{const m=i<4?mach[0]:pick(mach);return{id:'b'+i,date:addD(t,-(i<4?1+i:2+Math.floor(rnd()*25))),line:m[1],machine:m[0],dur:20+Math.floor(rnd()*(i<4?110:60)),cause:i<4?pick(['Capteur défaillant','Dérive trajectoire robot']):pick(causes),status:i===0?'Ouverte':'Réparée'}});
+  const safety=[{id:'s1',date:addD(t,-2),kind:'Presque-accident',where:'Allée cariste zone Soudure',desc:'Piéton hors passage protégé croisé par un chariot',action:'Rappel des règles de circulation'},{id:'s2',date:addD(t,-6),kind:'Situation dangereuse',where:'Presse P3',desc:'Carter de protection mal refermé après réglage',action:'Carter remis, consignation rappelée'},{id:'s3',date:addD(t,-12),kind:'Presque-accident',where:'Peinture',desc:'Sol glissant après nettoyage',action:'Panneau et tapis absorbant'},{id:'s4',date:addD(t,-25),kind:'Accident sans arrêt',where:'Assemblage',desc:'Coupure légère au doigt, gants non portés',action:'Soins infirmerie, rappel EPI'},{id:'s5',date:addD(t,-33),kind:'Presque-accident',where:'Quai expédition',desc:'Palette instable en hauteur',action:'Re-filmage, contrôle des racks'}];
+  const actions=[['Remplacer le capteur de présence du robot R2','Maintenance – Éric','Maintenance',-2,'En cours'],['Former 2 opérateurs au poste Peinture','Adjoint production','Équipe',20,'À faire'],['Analyse 5 Pourquoi sur la cote hors tolérance presse P3','Qualité – Nadia','Qualité',-1,'À faire'],['Marquage au sol de l\'allée cariste zone Soudure','HSE – Paul','Sécurité',5,'En cours'],['Standardiser le changement de série ligne Emboutissage (SMED)','Méthodes – Hugo','Production',14,'À faire'],['Audit 5S zone Conditionnement','Chef d\'équipe – Sophie','5S / Amélioration',-4,'À faire'],['Mettre à jour la gamme de contrôle peinture','Qualité – Nadia','Qualité',-8,'Fait'],['Plan de maintenance préventive cabine C1','Maintenance – Éric','Maintenance',9,'À faire']].map((a,i)=>({id:'a'+i,what:a[0],who:a[1],domain:a[2],due:addD(t,a[3]),status:a[4]}));
+  return{cfg:{site:'Atelier exemple',target:75,lastAccident:addD(t,-47),lines,people,posts,skills},prod,actions,defects,breakdowns,safety};
+}
+async function seed(){
+  if(!await ask('Charger l\'atelier d\'exemple ?','Les données d\'exemple seront ajoutées à celles déjà saisies et remplaceront les réglages actuels. Vous pourrez tout effacer ensuite.','Charger'))return;
+  const x=sample();status('Chargement de l\'exemple…',1);
+  if(mode==='db'){S.cfg=x.cfg;KEYS.forEach(k=>{const ids=new Set(x[k].map(r=>r.id));S[k]=[...S[k].filter(r=>!ids.has(r.id)),...x[k]]});render(true);
+    try{await db.doc('config/main').set(x.cfg);await bulk(KEYS.flatMap(k=>x[k].map(r=>()=>db.doc(`${k}/${r.id}`).set(r))));status('Exemple chargé')}catch(e){status('Chargement incomplet : réessayez',1)}}
+  else{S={...S,...x};KEYS.forEach(k=>S[k]=x[k]);saveLocal();status('Exemple chargé (mode local)',1)}
+  location.hash='#brief';tab='brief';render(true);
+}
+async function wipe(){
+  if(!await ask('Tout effacer ?','Toutes les saisies et les réglages de cet atelier seront supprimés, pour toutes les personnes qui utilisent cette page.','Tout effacer'))return;
+  const old={};KEYS.forEach(k=>{old[k]=S[k];S[k]=[]});S.cfg={...DEF_CFG};render(true);
+  if(mode==='db'){try{await db.doc('config/main').set({...DEF_CFG});await bulk(KEYS.flatMap(k=>old[k].map(r=>()=>db.doc(`${k}/${r.id}`).delete())));status('Données effacées')}catch(e){status('Effacement incomplet',1)}}else saveLocal();
+}
+
+/* ---------- dialogues ---------- */
+function ask(title,text,ok){return new Promise(res=>{const d=$('#cfm');$('#cfmTitle').textContent=title;$('#cfmText').textContent=text;$('#cfmOk').textContent=ok;d.returnValue='';d.onclose=()=>res(d.returnValue==='yes');d.showModal()})}
+function openForm(key,row){
+  if(key!=='actions'&&!S.cfg.lines.length&&SCH[key].fields.some(f=>f[2]==='line')){location.hash='#reglages';return}
+  const r=row||{date:today(),status:key==='actions'?'À faire':key==='breakdowns'?'Ouverte':undefined,open:key==='prod'?450:undefined,due:key==='actions'?addD(today(),7):undefined,domain:DOMAINS[0]};
+  $('#dlgTitle').textContent=(row?'Modifier : ':'Nouvelle saisie : ')+SCH[key].title;
+  $('#dlgBody').innerHTML=SCH[key].fields.map(([k,lab,t,opts])=>{const id='f_'+k,v=r[k]??'';let inp;
+    if(t==='select'||t==='line'){const o=t==='line'?S.cfg.lines.map(l=>[l.id,l.name]):opts.map(x=>[x,x]);inp=`<select id="${id}" name="${k}">${o.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`}
+    else inp=`<input id="${id}" name="${k}" type="${t}" value="${esc(v)}"${t==='number'?' min="0" step="any" inputmode="decimal"':''}${['what','type','machine','date'].includes(k)?' required':''}>`;
+    return`<label for="${id}">${lab}${inp}</label>`}).join('');
+  $('#dlgDel').hidden=!row;dlgState={key,row};$('#dlg').showModal();
+}
+$('#dlgForm').addEventListener('submit',e=>{e.preventDefault();const{key,row}=dlgState;const o={...(row||{}),id:row?.id||uid(),updated:new Date().toISOString()};
+  SCH[key].fields.forEach(([k,,t])=>{const v=$('#f_'+k).value;o[k]=t==='number'?(v===''?'':+v):v.trim()});
+  if(key==='prod'&&+o.good>+o.produced){$('#f_good').setCustomValidity('Ne peut pas dépasser les pièces produites');$('#f_good').reportValidity();$('#f_good').oninput=e=>e.target.setCustomValidity('');return}
+  $('#dlg').close();put(key,o)});
+$('#dlgCancel').onclick=()=>$('#dlg').close();
+$('#dlgDel').onclick=async()=>{const{key,row}=dlgState;$('#dlg').close();if(await ask('Supprimer cette saisie ?','Cette suppression est définitive.','Supprimer'))del(key,row.id)};
+
+/* ---------- assistant ---------- */
+function context(){
+  const t=today(),ld=lastDay(),c=S.cfg,l7=[addD(ld,-6),ld];
+  const out=[`Date du jour : ${t}. Atelier : ${c.site}. Objectif TRS : ${c.target} %. Dernière journée saisie : ${ld}.`];
+  out.push('TRS par ligne (dernière journée | moyenne 7 jours, dispo/perf/qualité) :');
+  c.lines.forEach(l=>{const a=oee(S.prod.filter(r=>r.line===l.id&&r.date===ld)),b=oee(inR(S.prod,...l7).filter(r=>r.line===l.id));out.push(`- ${l.name} (cadence ${l.rate}/h) : ${P(a?.T)} | ${P(b?.T)} (D ${P(b?.A)}, P ${P(b?.P)}, Q ${P(b?.Q)})`)});
+  const all=oee(inR(S.prod,...l7));out.push(`Atelier 7 jours : TRS ${P(all?.T)}, rebuts ${P(all?.scrap)}.`);
+  const r30=[addD(t,-30),t];
+  out.push('Pareto défauts 30 j : '+(pareto(inR(S.defects,...r30),'type','qty').map(([k,v])=>`${k} ${v} pcs`).join(' ; ')||'aucun'));
+  out.push('Arrêts pannes 30 j par machine : '+(pareto(inR(S.breakdowns,...r30),'machine','dur').map(([k,v])=>`${k} ${v} min`).join(' ; ')||'aucun'));
+  out.push('Dernières pannes : '+byDate(S.breakdowns).slice(0,8).map(b=>`${b.date} ${b.machine} ${b.dur} min, cause ${b.cause||'?'}, ${b.status}`).join(' ; '));
+  out.push(`Sécurité : ${daysSafe()??'?'} jours sans accident avec arrêt. Événements récents : `+(byDate(S.safety).slice(0,6).map(s=>`${s.date} ${s.kind} – ${s.where} : ${s.desc} (action : ${s.action||'aucune'})`).join(' ; ')||'aucun'));
+  out.push('Actions ouvertes : '+(S.actions.filter(a=>a.status!=='Fait').map(a=>`« ${a.what} » – ${a.who||'?'} – échéance ${a.due||'?'}${a.due&&a.due<t?' (EN RETARD)':''} – ${a.status} – ${a.domain}`).join(' ; ')||'aucune'));
+  out.push('Polyvalence (autonomes niveau ≥3 par poste) : '+coverage().map(x=>`${x.p} : ${x.who.join(', ')||'personne'}`).join(' ; '));
+  if(c.people.length)out.push('Niveaux détaillés : '+c.people.map(n=>n+' ['+c.posts.map(p=>p+' '+(c.skills[n+'|'+p]||0)).join(', ')+']').join(' ; '));
+  return out.join('\n');
+}
+const SYS="Tu es le copilote d'atelier d'un adjoint aux responsables de production dans une usine. Tu réponds en français, de façon concrète, structurée et courte (titres simples, listes, pas de jargon inutile). Quand c'est utile, propose des actions sous la forme qui / quoi / quand. Utilise les méthodes du terrain (TRS, Pareto, 5 Pourquoi, Ishikawa 5M, 8D, SMED, 5S, management visuel) quand elles servent. Base-toi uniquement sur les données ci-dessous : n'invente aucun chiffre, et si une information manque, dis-le et indique quoi vérifier sur le terrain. N'utilise pas de Markdown complexe : texte brut avec tirets.";
+function drawChat(){
+  const m=$('#msgs');if(!m)return;if(!chat.length)return;
+  m.replaceChildren(...chat.map(x=>{const d=document.createElement('div');d.className='msg '+(x.role==='user'?'u':'a');d.textContent=x.content||(x.role==='assistant'?'Réflexion…':'');return d}));
+  const s=$('#send');if(s)s.disabled=busy;
+}
+let samp;
+async function send(text){
+  text=(text||'').trim();if(!text||busy)return;
+  if(tab!=='copilote'){location.hash='#copilote';tab='copilote';render(true)}
+  if(!samp)samp=await (window.claude?.use?claude.use('sample'):null);
+  if(!samp){chat.push({role:'user',content:text},{role:'assistant',content:"L'assistant IA n'est pas disponible ici. Ouvrez cette page sur claude.ai pour l'utiliser. En attendant, voici les données qu'il utiliserait :\n\n"+context()});drawChat();return}
+  chat.push({role:'user',content:text});const ans={role:'assistant',content:''};chat.push(ans);busy=true;drawChat();
+  const hist=chat.slice(0,-1).map((x,i)=>i===0?{role:'user',content:SYS+'\n\nDONNÉES DE L\'ATELIER :\n'+context()+'\n\nDEMANDE :\n'+x.content}:{role:x.role,content:x.content});
+  try{const r=await samp(hist,{cache:false,onText:({text})=>{ans.content=text;drawChat()}});ans.content=r.text+(r.truncated?'\n\n(Réponse coupée : demandez la suite.)':'')}
+  catch(e){ans.content=e.code==='rate_limited'?'Limite atteinte : réessayez dans quelques minutes.':e.code==='not_granted'?"L'accès à l'assistant a été refusé.":"Erreur : "+(e.message||'réessayez.');if(e.text)ans.content=e.text+'\n\n'+ans.content}
+  busy=false;drawChat();
+}
+
+/* ---------- évènements ---------- */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button,tr[data-k]');if(!b)return;
+  if(b.dataset.add)openForm(b.dataset.add);
+  else if(b.matches('tr[data-k]')){const k=b.dataset.k;openForm(k,S[k].find(x=>x.id===b.dataset.id))}
+  else if(b.dataset.ask){const p=PRESETS[b.dataset.ask];send(p[1])}
+  else if(b.dataset.cell){const[l,d]=b.dataset.cell.split('|'),o=oee(S.prod.filter(r=>r.line===l&&r.date===d)),r=S.prod.find(x=>x.line===l&&x.date===d);$('#cellinfo').textContent=`${lineName(l)}, ${frDate(d)} : TRS ${P(o.T)} = dispo ${P(o.A)} × perf ${P(o.P)} × qualité ${P(o.Q)} · ${num(r?.down)} min d'arrêt, ${num(o.pr-o.good)} rebuts.`}
+  else if(b.dataset.sk){const k=b.dataset.sk,cfg={...S.cfg,skills:{...S.cfg.skills,[k]:((S.cfg.skills[k]||0)+1)%5}};putCfg(cfg)}
+  else if(b.id==='seed'||b.id==='seed2')seed();
+  else if(b.id==='wipe')wipe();
+  else if(b.id==='addLine')$('#lnList').insertAdjacentHTML('beforeend',lineRow({id:'',name:'',rate:''}));
+  else if(b.id==='clearChat'){chat=[];render(true)}
+  else if(b.id==='copyLast'){const a=[...chat].reverse().find(x=>x.role==='assistant');if(a)try{await navigator.clipboard.writeText(a.content);b.textContent='Copié'}catch(_){b.textContent='Copie refusée'}}
+  else if(b.id==='copyAct'){const rows=[['Action','Responsable','Échéance','Domaine','Statut'],...S.actions.map(a=>[a.what,a.who,a.due,a.domain,a.status])].map(r=>r.map(x=>String(x??'').replace(/\t|\n/g,' ')).join('\t')).join('\n');try{await navigator.clipboard.writeText(rows);b.textContent='Copié : collez dans Excel'}catch(_){b.textContent='Copie refusée'}}
+});
+document.addEventListener('keydown',e=>{const r=e.target.closest?.('tr[data-k]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();r.click()}});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='chatForm'){e.preventDefault();const q=$('#q');const v=q.value;q.value='';send(v)}
+  if(e.target.id==='setForm'){e.preventDefault();
+    const lines=[...document.querySelectorAll('.ln')].map(x=>({id:x.dataset.id||'L'+uid(),name:x.querySelector('.ln_n').value.trim(),rate:+x.querySelector('.ln_r').value||0})).filter(l=>l.name);
+    const list=id=>$(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+    putCfg({...S.cfg,site:$('#s_site').value.trim()||'Mon atelier',target:+$('#s_target').value||75,lastAccident:$('#s_acc').value,lines,people:list('#s_people'),posts:list('#s_posts')});
+    status('Réglages enregistrés');location.hash='#brief';}
+});
+document.addEventListener('input',e=>{if(e.target.id==='aq'){actFilter.q=e.target.value;const p=e.target.selectionStart;render(true);const n=$('#aq');n.focus();n.setSelectionRange(p,p)}});
+document.addEventListener('change',e=>{if(e.target.id==='ast'){actFilter.st=e.target.value;render(true)}});
+document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#chatForm').requestSubmit()}});
+addEventListener('claude:export',e=>e.detail?.setRows?.('#tbl-actions',S.actions.map(a=>({Action:a.what,Responsable:a.who,'Échéance':a.due,Domaine:a.domain,Statut:a.status}))));
+function route(){const h=location.hash.slice(1);tab=VIEWS[h]?h:'brief';render(true);window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+
+const hot=self.claude?.hot;
+hot?.snapshot?.(()=>({chat,actFilter}));
+const start=d=>{if(d?.chat)chat=d.chat;if(d?.actFilter)actFilter=d.actFilter;route();connect()};
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
